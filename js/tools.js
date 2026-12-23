@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const TOOL_DEFS = {
   marble:      { name: '彈珠',     icon: 'fa-solid fa-circle-dot',          bound: 0.42 },
-  chopsticks:  { name: '筷子',     icon: 'fa-solid fa-grip-lines-vertical', bound: 1.2, long: true },
+  chopsticks:  { name: '冰棒棍',   icon: 'fa-solid fa-grip-lines',          bound: 0.92, long: true },
   clamp:       { name: '木夾',     icon: 'fa-solid fa-paperclip',           bound: 0.24 },
   binder:      { name: '燕尾夾',   icon: 'fa-solid fa-bookmark',            bound: 0.28 },
   string:      { name: '棉繩綁結', icon: 'fa-solid fa-ribbon',              bound: 1.36, long: true },
@@ -54,17 +54,26 @@ export function buildToolMesh(t) {
       break;
     }
     case 'chopsticks': {
-      const L = 2.3 * s;
-      for (const dz of [-0.042 * s, 0.042 * s]) {
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(0.022 * s, 0.032 * s, L, 12), m.bamboo);
-        c.rotation.z = Math.PI / 2; c.position.set(0, 0.033 * s, dz);
-        g.add(c);
-      }
-      for (const dx of [-L * 0.44, L * 0.44]) {
+      // 冰棒棍：上下兩片圓角扁木片，兩端以棉繩綁緊
+      const L = 1.68 * s, W = 0.14 * s, R = W / 2, half = L / 2 - R;
+      const shape = new THREE.Shape();
+      shape.absarc(-half, 0, R, Math.PI / 2, Math.PI * 1.5, false);
+      shape.lineTo(half, -R);
+      shape.absarc(half, 0, R, -Math.PI / 2, Math.PI / 2, false);
+      shape.closePath();
+      const stickGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.018 * s, bevelEnabled: true, bevelSize: 0.003 * s, bevelThickness: 0.003 * s, bevelSegments: 2 });
+      const topStick = new THREE.Mesh(stickGeo, m.bamboo);
+      topStick.rotation.x = Math.PI / 2;
+      topStick.position.set(0, 0.036 * s, 0);
+      const botStick = new THREE.Mesh(stickGeo, m.wood);
+      botStick.rotation.x = Math.PI / 2;
+      botStick.position.set(0, 0.016 * s, 0);
+      g.add(botStick, topStick);
+      for (const dx of [-half * 0.86, half * 0.86]) {
         for (let k = 0; k < 3; k++) {
-          const tie = new THREE.Mesh(new THREE.TorusGeometry(0.075 * s, 0.01 * s, 6, 24), m.rope);
-          tie.rotation.y = Math.PI / 2; tie.scale.set(1, 0.6, 1);
-          tie.position.set(dx + (k - 1) * 0.022 * s, 0.033 * s, 0);
+          const tie = new THREE.Mesh(new THREE.TorusGeometry(0.08 * s, 0.009 * s, 6, 24), m.rope);
+          tie.rotation.y = Math.PI / 2; tie.scale.set(1, 0.36, 1);
+          tie.position.set(dx + (k - 1) * 0.02 * s, 0.022 * s, 0);
           g.add(tie);
         }
       }
@@ -188,8 +197,10 @@ export function toolResist(p, x, z, nx, ny, soakF) {
       return Math.max(inner * (1 - dot), streak);
     }
     case 'chopsticks': {
-      const v = band(sdBox(lx, lz, 1.15 * s, 0.05 * s), sf);
-      return v * core * (0.92 + 0.08 * Math.sin(lx * 37));
+      // 冰棒棍膠囊形防染壓痕
+      const d = sdBox(lx, lz, 0.76 * s, 0) - 0.075 * s;
+      const v = band(d, sf);
+      return v * core * (0.93 + 0.07 * Math.sin(lx * 32));
     }
     case 'clamp': {
       return band(sdBox(lx, lz, 0.045 * s, 0.2 * s), sf) * core * 0.97;

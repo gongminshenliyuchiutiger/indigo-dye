@@ -638,12 +638,51 @@ $('btn-reset').addEventListener('click', () => {
   rebuildTools();
   cloth.setPreview(false, 1);
   $('btn-preview').classList.remove('active');
+  toolsGroup.visible = true;
   cloth.setFold(state.fold, 700);
   cloth.setDye(state.D);
   syncUI();
   pushHistory('換一塊新布');
   toast('已換上全新素布');
 });
+
+function clearAllSettings() {
+  if (busy) return;
+  state.cloth = 'cotton';
+  state.fold = defaultFold();
+  state.tools = [];
+  state.dips = [];
+  state.D = new Float32Array(RES * RES);
+
+  setActiveTool('select');
+  selectTool(null);
+  rebuildTools();
+
+  $('sl-defsize').value = 1; $('out-defsize').textContent = '1.00';
+  $('sl-deftight').value = 80; $('out-deftight').textContent = '80%';
+  $('sl-soak').value = 4; $('out-soak').textContent = '4 分';
+  $('sl-conc').value = 80; $('out-conc').textContent = '80%';
+
+  if (capture.active) capture.close();
+  cloth.setPreview(false, 1);
+  $('btn-preview').classList.remove('active');
+  toolsGroup.visible = true;
+  cloth.setCloth(state.cloth);
+  cloth.setFold(state.fold, 700);
+  cloth.setDye(state.D);
+
+  camera.position.set(1.6, 9.5, 11);
+  controls.target.copy(SCENE_CENTER);
+  controls.update();
+
+  audio.sfx('pop');
+  syncUI();
+  pushHistory('清除全部設定');
+  toast('已一鍵清除全部設定並還原初始狀態');
+}
+
+$('btn-clear-all').addEventListener('click', clearAllSettings);
+$('btn-clear-all-panel').addEventListener('click', clearAllSettings);
 
 // ---------- 頂部工具列 ----------
 $('btn-undo').addEventListener('click', () => {

@@ -40,6 +40,7 @@
       <span class="tb-sep"></span>
       <button class="tb-btn" id="btn-export" data-tip="匯出專案 JSON" data-lock><i class="fa-solid fa-file-export"></i></button>
       <button class="tb-btn" id="btn-import" data-tip="匯入專案 JSON" data-lock><i class="fa-solid fa-file-import"></i></button>
+      <button class="tb-btn" id="btn-clear-all" data-tip="一鍵清除全部設定" data-lock><i class="fa-solid fa-broom"></i></button>
       <button class="tb-btn" id="btn-help" data-tip="使用說明"><i class="fa-solid fa-circle-question"></i></button>
     </nav>
   </header>
@@ -162,6 +163,7 @@
         <h2><span class="step">伍</span><i class="fa-solid fa-wand-magic-sparkles"></i> 拆解攤平</h2>
         <button class="btn big" id="btn-untie" data-lock><i class="fa-solid fa-scissors"></i> 拆除綁夾並攤平</button>
         <button class="btn ghost big" id="btn-reset" data-lock><i class="fa-solid fa-box-open"></i> 換一塊新布</button>
+        <button class="btn ghost danger big" id="btn-clear-all-panel" data-lock><i class="fa-solid fa-broom"></i> 一鍵清除全部設定</button>
       </section>
     </aside>
 
@@ -326,7 +328,7 @@
       <ol class="help-steps">
         <li><b><i class="fa-solid fa-scroll"></i> 備布</b>：選擇棉、麻、絲、紗等布料基底。</li>
         <li><b><i class="fa-solid fa-layer-group"></i> 摺疊</b>：平摺、方形摺、三角摺、扇形摺或揉捏；調整摺數、角度與壓緊程度。</li>
-        <li><b><i class="fa-solid fa-toolbox"></i> 綁夾</b>：選擇彈珠、筷子、木夾、燕尾夾、棉繩或木板，點擊布面放置。點選已放置的工具可拖曳移動、旋轉（Q / E）或刪除（Delete）。</li>
+        <li><b><i class="fa-solid fa-toolbox"></i> 綁夾</b>：選擇彈珠、冰棒棍、木夾、燕尾夾、棉繩或木板，點擊布面放置。點選已放置的工具可拖曳移動、旋轉（Q / E）或刪除（Delete）。</li>
         <li><b><i class="fa-solid fa-fill-drip"></i> 浸染</b>：設定浸泡時間與濃度後投入染缸，取出後觀察「黃綠 → 淺藍 → 深靛藍」的氧化變化。</li>
         <li><b><i class="fa-solid fa-repeat"></i> 疊染</b>：可反覆浸染加深層次，也可在中途增減夾具，做出多層次藍白漸層。</li>
         <li><b><i class="fa-solid fa-scissors"></i> 拆解</b>：一鍵拆除綁夾並攤平，欣賞獨一無二的花紋；或用 <i class="fa-solid fa-eye"></i> 暫時展開檢視。</li>
