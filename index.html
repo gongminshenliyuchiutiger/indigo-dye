@@ -1,539 +1,346 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>藍染｜indigo dye</title>
-
-  <!-- Font Awesome 6 (全站唯一圖示來源) -->
-  <link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-    crossorigin="anonymous"
-    referrerpolicy="no-referrer"
-  />
-
-  <!-- 文青典雅襯線與多款繁體藝術字體 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@300;400;500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&family=Zhi+Mang+Xing&display=swap"
-    rel="stylesheet"
-  />
-
-  <link rel="stylesheet" href="css/style.css" />
-
-  <!-- Three.js Import Map -->
+  <meta name="description" content="3D 互動式藍染模擬工作室：揉摺、綁夾、浸染、氧化、拆解，創作獨一無二的藍染花紋。">
+  <meta name="theme-color" content="#1e3a5f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC:wght@400;700&family=Iansui&family=Huninn&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
     }
+  }
   </script>
 </head>
 <body>
-  <!-- 頁首：美術館策展風格 -->
-  <header class="site-header">
-    <div class="header-brand">
-      <span class="brand-seal" aria-hidden="true">
-        <i class="fa-solid fa-droplet"></i>
-      </span>
-      <div class="brand-titles">
-        <h1 class="site-title">藍染｜indigo dye</h1>
-        <p class="site-subtitle">天然藍靛・手工絞纈・三維織紋即時模擬工房</p>
+<div id="app">
+  <!-- ===== 頂部標題列 ===== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-seal" aria-hidden="true">藍</span>
+      <div class="brand-text">
+        <h1>藍染｜indigo dye</h1>
+        <p class="subtitle">絞染工房 · Shibori Atelier</p>
       </div>
     </div>
-
-    <div class="header-actions">
-      <div class="action-group">
-        <button type="button" id="btnUndo" class="btn-ghost" title="復原上一步 (Ctrl+Z)" disabled>
-          <i class="fa-solid fa-rotate-left"></i>
-        </button>
-        <button type="button" id="btnRedo" class="btn-ghost" title="重作下一步 (Ctrl+Y)" disabled>
-          <i class="fa-solid fa-rotate-right"></i>
-        </button>
-      </div>
-
-      <button type="button" id="btnMusicToggle" class="btn-ghost" title="療癒音景播放 / 切換">
-        <i class="fa-solid fa-music"></i>
-        <span id="musicLabel">療癒音樂</span>
-      </button>
-
-      <div class="action-group">
-        <button type="button" id="btnImportJson" class="btn-ghost" title="匯入 JSON 藍染專案">
-          <i class="fa-solid fa-file-import"></i>
-          <span>匯入</span>
-        </button>
-        <button type="button" id="btnExportJson" class="btn-ghost" title="匯出 JSON 藍染專案">
-          <i class="fa-solid fa-file-export"></i>
-          <span>匯出</span>
-        </button>
-        <input type="file" id="jsonFileInput" accept=".json" class="is-hidden" />
-      </div>
-
-      <button type="button" id="btnToggle2D" class="btn-ghost" title="展開圖對照">
-        <i class="fa-regular fa-map"></i>
-        <span>展開圖</span>
-      </button>
-      <button type="button" id="btnResetCamera" class="btn-ghost" title="重設 3D 視角">
-        <i class="fa-solid fa-compass"></i>
-        <span>重設視角</span>
-      </button>
-      <button type="button" id="btnRecordVideo" class="btn-ghost" title="錄製 3D 藍染動態影片">
-        <i class="fa-solid fa-video"></i>
-        <span id="recordLabel">錄影</span>
-      </button>
-      <button type="button" id="btnOpenStudio" class="btn-primary" title="自訂尺寸、文字落款與高解析拍照">
-        <i class="fa-solid fa-camera"></i>
-        <span>拍照落款</span>
-      </button>
-    </div>
+    <nav class="toolbar" aria-label="主要工具列">
+      <button class="tb-btn" id="btn-undo" data-tip="復原 (Ctrl+Z)" disabled><i class="fa-solid fa-rotate-left"></i></button>
+      <button class="tb-btn" id="btn-redo" data-tip="重做 (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right"></i></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" id="btn-preview" data-tip="即時展開檢視花紋" data-lock><i class="fa-solid fa-eye"></i></button>
+      <button class="tb-btn" id="btn-capture" data-tip="攝影 / 錄影"><i class="fa-solid fa-camera"></i></button>
+      <span class="tb-sep"></span>
+      <button class="tb-btn" id="btn-export" data-tip="匯出專案 JSON" data-lock><i class="fa-solid fa-file-export"></i></button>
+      <button class="tb-btn" id="btn-import" data-tip="匯入專案 JSON" data-lock><i class="fa-solid fa-file-import"></i></button>
+      <button class="tb-btn" id="btn-help" data-tip="使用說明"><i class="fa-solid fa-circle-question"></i></button>
+    </nav>
   </header>
 
-  <!-- 主要工作區 -->
-  <main class="studio-layout">
-    <!-- 左側 / 上方：3D 互動舞台 -->
-    <section class="stage-section" aria-label="3D 藍染布料即時預覽區">
-      <div id="canvasContainer" class="canvas-container"></div>
+  <!-- ===== 3D 舞台 ===== -->
+  <main id="stage">
+    <canvas id="gl" aria-label="3D 藍染工作室畫布"></canvas>
 
-      <!-- 左上角浮動：傳統藍染色階詩意標籤 -->
-      <div class="stage-badge" id="dyeColorBadge">
-        <span class="color-swatch" id="colorSwatch"></span>
-        <div class="color-meta">
-          <span class="color-name" id="colorName">縹色（Hanada）</span>
-          <span class="color-desc" id="colorDesc">三次浸染・清朗天青</span>
+    <div id="loading" class="loading">
+      <div class="loading-seal">藍</div>
+      <p>正在備染缸與布料…</p>
+    </div>
+
+    <!-- 左側：備布 / 摺法 / 工具 -->
+    <aside id="panel-left" class="panel" aria-label="備布與綁紮">
+      <section class="sec">
+        <h2><span class="step">壹</span><i class="fa-solid fa-scroll"></i> 布料基底</h2>
+        <div class="chip-group" id="cloth-group">
+          <button class="chip" data-cloth="cotton" data-lock><i class="fa-solid fa-leaf"></i>棉布</button>
+          <button class="chip" data-cloth="linen" data-lock><i class="fa-solid fa-wheat-awn"></i>麻布</button>
+          <button class="chip" data-cloth="silk" data-lock><i class="fa-solid fa-feather"></i>絲綢</button>
+          <button class="chip" data-cloth="gauze" data-lock><i class="fa-solid fa-border-all"></i>紗布</button>
         </div>
-      </div>
+      </section>
 
-      <!-- 右上角浮動：2D 平面展開圖預覽 -->
-      <aside class="preview-2d-card is-hidden" id="preview2dCard" aria-label="2D 平面花紋展開圖">
-        <div class="preview-2d-header">
-          <span><i class="fa-solid fa-layer-group"></i> 展開紋樣</span>
-          <button type="button" id="btnClose2D" class="icon-btn" aria-label="關閉平面展開圖">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+      <section class="sec">
+        <h2><span class="step">貳</span><i class="fa-solid fa-layer-group"></i> 摺法</h2>
+        <div class="fold-grid" id="fold-group">
+          <button class="fold-btn" data-fold="none" data-lock><i class="fa-regular fa-square"></i><span>攤平</span></button>
+          <button class="fold-btn" data-fold="accordion" data-lock><i class="fa-solid fa-bars"></i><span>平摺</span></button>
+          <button class="fold-btn" data-fold="grid" data-lock><i class="fa-solid fa-table-cells-large"></i><span>方形摺</span></button>
+          <button class="fold-btn" data-fold="triangle" data-lock><i class="fa-solid fa-play fa-rotate-270"></i><span>三角摺</span></button>
+          <button class="fold-btn" data-fold="fan" data-lock><i class="fa-solid fa-fan"></i><span>扇形摺</span></button>
+          <button class="fold-btn" data-fold="crumple" data-lock><i class="fa-solid fa-hand-back-fist"></i><span>揉捏</span></button>
         </div>
-        <canvas id="patternPreviewCanvas" width="256" height="256"></canvas>
-        <p class="preview-2d-note">對應三維布料之天然毛細滲透紋理</p>
-      </aside>
-
-      <!-- 右下角浮動：3D 操作提示與即時浸染氧化按鈕 -->
-      <div class="stage-toolbar">
-        <div class="stage-toolbar-btns">
-          <button type="button" id="btnToggleCraftStage" class="btn-ghost is-hidden">
-            <i class="fa-solid fa-table"></i>
-            <span>桌案綁紮視角</span>
-          </button>
-          <button type="button" id="btnSimulateDip" class="btn-accent">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>模擬浸染與氧化顯色</span>
-          </button>
+        <div class="slider-row" data-for="accordion grid triangle fan">
+          <label for="sl-count"><span id="lbl-count">摺數</span><output id="out-count">4</output></label>
+          <input type="range" id="sl-count" min="2" max="12" step="1" value="4" data-lock>
         </div>
-        <div class="stage-hints">
-          <span><i class="fa-solid fa-hand-pointer"></i> 拖曳旋轉 / 輕點布面綁紮</span>
-          <span><i class="fa-solid fa-magnifying-glass"></i> 滾輪縮放</span>
+        <div class="slider-row" data-for="grid">
+          <label for="sl-count2">第二向摺數<output id="out-count2">4</output></label>
+          <input type="range" id="sl-count2" min="2" max="12" step="1" value="4" data-lock>
         </div>
-      </div>
-    </section>
-
-    <!-- 右側 / 下方：典雅工藝參數控制面板 -->
-    <aside class="control-panel" aria-label="藍染工藝參數設定">
-      <div class="panel-scroll">
-        <!-- 模式切換：經典技法 vs 自由手作工坊 -->
-        <div class="mode-tabs" role="tablist" aria-label="創作模式切換">
-          <button type="button" class="mode-tab active" data-mode="preset" role="tab" aria-selected="true">
-            <i class="fa-solid fa-swatchbook"></i> 經典絞染技法
-          </button>
-          <button type="button" class="mode-tab" data-mode="diy" role="tab" aria-selected="false">
-            <i class="fa-solid fa-hands"></i> 自由手作工坊
-          </button>
+        <div class="slider-row" data-for="accordion grid triangle fan">
+          <label for="sl-angle">摺線角度<output id="out-angle">0°</output></label>
+          <input type="range" id="sl-angle" min="-90" max="90" step="1" value="0" data-lock>
         </div>
+        <div class="slider-row" data-for="crumple">
+          <label for="sl-seed">揉捏形態<output id="out-seed">7</output></label>
+          <input type="range" id="sl-seed" min="1" max="99" step="1" value="7" data-lock>
+        </div>
+        <div class="slider-row" data-for="accordion grid triangle fan crumple">
+          <label for="sl-press">壓緊程度<output id="out-press">70%</output></label>
+          <input type="range" id="sl-press" min="0" max="100" step="1" value="70" data-lock>
+        </div>
+      </section>
 
-        <!-- 1A. 經典技法選擇 -->
-        <section class="control-group" id="presetSection">
-          <div class="group-header">
-            <h2><i class="fa-solid fa-swatchbook"></i> 傳統絞染技法</h2>
-            <button type="button" id="btnRandomSeed" class="btn-mini" title="重新生成有機紋理">
-              <i class="fa-solid fa-shuffle"></i> 隨機手作感
-            </button>
-          </div>
-          <div class="technique-grid" id="techniqueGrid">
-            <button type="button" class="tech-card active" data-tech="kumo">
-              <i class="fa-solid fa-spider"></i>
-              <span class="tech-title">雲染</span>
-              <span class="tech-sub">Kumo Shibori</span>
-            </button>
-            <button type="button" class="tech-card" data-tech="itajime">
-              <i class="fa-solid fa-border-all"></i>
-              <span class="tech-title">夾染</span>
-              <span class="tech-sub">Itajime</span>
-            </button>
-            <button type="button" class="tech-card" data-tech="kanoko">
-              <i class="fa-solid fa-braille"></i>
-              <span class="tech-title">鹿子絞</span>
-              <span class="tech-sub">Kanoko</span>
-            </button>
-            <button type="button" class="tech-card" data-tech="arashi">
-              <i class="fa-solid fa-water"></i>
-              <span class="tech-title">嵐絞</span>
-              <span class="tech-sub">Arashi</span>
-            </button>
-            <button type="button" class="tech-card" data-tech="mokume">
-              <i class="fa-solid fa-tree"></i>
-              <span class="tech-title">木目絞</span>
-              <span class="tech-sub">Mokume</span>
-            </button>
-            <button type="button" class="tech-card" data-tech="sujishibori">
-              <i class="fa-solid fa-bars-staggered"></i>
-              <span class="tech-title">筋絞</span>
-              <span class="tech-sub">Suji</span>
-            </button>
-          </div>
-          <p class="technique-poetic" id="techniquePoetic">
-            「如蜘蛛結網，又似天邊流雲，放射狀的防染留白蘊含呼吸般的層次。」
-          </p>
-        </section>
-
-        <!-- 1B. 自由手作工坊（摺疊 + 綁彈珠/筷子/夾子） -->
-        <section class="control-group is-hidden" id="diySection">
-          <div class="group-header">
-            <h2><i class="fa-solid fa-layer-group"></i> 步驟一：布料摺疊</h2>
-            <span class="fold-badge" id="foldBadge">未摺疊 (1 層)</span>
-          </div>
-          <div class="fold-actions" id="foldActions">
-            <button type="button" class="fold-btn" data-fold="h" title="上下橫向對摺">
-              <i class="fa-solid fa-arrows-up-down"></i> 橫對摺
-            </button>
-            <button type="button" class="fold-btn" data-fold="v" title="左右縱向對摺">
-              <i class="fa-solid fa-arrows-left-right"></i> 縱對摺
-            </button>
-            <button type="button" class="fold-btn" data-fold="diag" title="對角三角形摺疊">
-              <i class="fa-solid fa-play"></i> 三角摺
-            </button>
-            <button type="button" class="fold-btn" data-fold="accordionH" title="橫向三等分風琴摺">
-              <i class="fa-solid fa-bars"></i> 橫風琴
-            </button>
-            <button type="button" class="fold-btn" data-fold="accordionV" title="縱向三等分風琴摺">
-              <i class="fa-solid fa-grip-lines-vertical"></i> 縱風琴
-            </button>
-            <button type="button" class="fold-btn fold-btn-undo" id="btnUndoFold" title="復原最後一摺">
-              <i class="fa-solid fa-rotate-left"></i> 展開一摺
-            </button>
-          </div>
-          <div class="fold-history" id="foldHistory">目前為平攤原胚布，點擊上方按鈕即可開始摺疊。</div>
-
-          <div class="group-header" style="margin-top: 0.45rem;">
-            <h2><i class="fa-solid fa-thumbtack"></i> 步驟二：綁紮防染工具</h2>
-            <div class="diy-mini-actions">
-              <button type="button" id="btnUndoBinding" class="btn-mini" title="復原上一個工具">
-                <i class="fa-solid fa-rotate-left"></i>
-              </button>
-              <button type="button" id="btnClearBindings" class="btn-mini" title="清空所有工具">
-                <i class="fa-solid fa-trash-can"></i> 清空
-              </button>
-            </div>
-          </div>
-
-          <div class="tool-grid tool-grid-6" id="toolGrid">
-            <button type="button" class="tool-btn active" data-tool="marble">
-              <i class="fa-solid fa-circle-dot"></i>
-              <span>彈珠</span>
-            </button>
-            <button type="button" class="tool-btn" data-tool="chopstick">
-              <i class="fa-solid fa-grip-lines"></i>
-              <span>筷子</span>
-            </button>
-            <button type="button" class="tool-btn" data-tool="clamp">
-              <i class="fa-solid fa-clone"></i>
-              <span>木夾子</span>
-            </button>
-            <button type="button" class="tool-btn" data-tool="thread">
-              <i class="fa-solid fa-crosshairs"></i>
-              <span>棉線結</span>
-            </button>
-            <button type="button" class="tool-btn" data-tool="select">
-              <i class="fa-solid fa-up-down-left-right"></i>
-              <span>移動</span>
-            </button>
-            <button type="button" class="tool-btn" data-tool="eraser">
-              <i class="fa-solid fa-eraser"></i>
-              <span>移除</span>
-            </button>
-          </div>
-
-          <div class="diy-board-wrap">
-            <canvas id="diyBoardCanvas" width="260" height="260" title="點擊擺放，或切換「移動」拖曳位移與旋轉"></canvas>
-            <div class="selected-tool-bar is-hidden" id="selectedToolBar">
-              <span id="selectedToolLabel"><i class="fa-solid fa-check-double"></i> 已選取工具</span>
-              <button type="button" id="btnDeleteSelected" class="btn-mini btn-danger">
-                <i class="fa-solid fa-trash-can"></i> 刪除此工具
-              </button>
-            </div>
-            <p class="diy-board-tip">
-              <i class="fa-solid fa-hand-pointer"></i> 點擊綁上工具；切「移動」可點選、拖曳位移並調整角度尺寸
-            </p>
-          </div>
-
-          <!-- 步驟三：真實染缸多回合流程 -->
-          <div class="vat-process-box">
-            <div class="group-header">
-              <h2><i class="fa-solid fa-fill-drip"></i> 步驟三：真實染缸流程</h2>
-              <span class="fold-badge" id="vatPassBadge">尚未入缸</span>
-            </div>
-            <div class="vat-actions">
-              <button type="button" id="btnDipIntoVat" class="btn-primary">
-                <i class="fa-solid fa-arrow-down-to-line"></i>
-                <span>投入染缸浸染</span>
-              </button>
-              <button type="button" id="btnLiftAndOxidize" class="btn-ghost">
-                <i class="fa-solid fa-wind"></i>
-                <span>取出空氣氧化</span>
-              </button>
-              <button type="button" id="btnResetVat" class="btn-mini" title="洗淨重來（清除所有染缸紀錄）">
-                <i class="fa-solid fa-rotate"></i> 洗淨重染
-              </button>
-            </div>
-            <div class="fold-history" id="vatHistoryLog">
-              提示：綁好工具後點「投入染缸浸染」→「取出空氣氧化」→ 可改綁或加夾再投入！
-            </div>
-          </div>
-
-          <div class="diy-sub-sliders">
-            <div class="slider-field">
-              <div class="slider-label">
-                <span><i class="fa-solid fa-expand"></i> 工具尺寸</span>
-                <strong id="valToolSize">中</strong>
-              </div>
-              <input type="range" id="rangeToolSize" min="4" max="22" step="1" value="11" />
-            </div>
-            <div class="slider-field">
-              <div class="slider-label">
-                <span><i class="fa-solid fa-rotate"></i> 夾具 / 筷子角度</span>
-                <strong id="valToolAngle">0°</strong>
-              </div>
-              <input type="range" id="rangeToolAngle" min="0" max="180" step="5" value="0" />
-            </div>
-            <div class="slider-field">
-              <div class="slider-label">
-                <span><i class="fa-solid fa-hand-fist"></i> 揉捏成團（大理石紋）</span>
-                <strong id="valCrumple">0%</strong>
-              </div>
-              <input type="range" id="rangeCrumple" min="0" max="100" step="5" value="0" />
-            </div>
-            <div class="slider-field">
-              <div class="slider-label">
-                <span><i class="fa-solid fa-hurricane"></i> 螺旋絞擰（擰麻花）</span>
-                <strong id="valTwist">0 圈</strong>
-              </div>
-              <input type="range" id="rangeTwist" min="0" max="3" step="0.2" value="0" />
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. 染缸與氧化工藝 -->
-        <section class="control-group">
-          <div class="group-header">
-            <h2><i class="fa-solid fa-flask"></i> 染缸工藝參數</h2>
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-arrow-down-short-wide"></i> 浸染次數</span>
-              <strong id="valDips">3 次</strong>
-            </div>
-            <input type="range" id="rangeDips" min="1" max="8" step="1" value="3" />
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-wind"></i> 空氣氧化程度</span>
-              <strong id="valOxidation">100%</strong>
-            </div>
-            <input type="range" id="rangeOxidation" min="0" max="100" step="1" value="100" />
-            <small class="field-hint">0% 為剛離缸之青綠還原色，100% 為氧化後深邃靛藍</small>
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-droplet-slash"></i> 綁紮緊度（防染留白）</span>
-              <strong id="valResist">58%</strong>
-            </div>
-            <input type="range" id="rangeResist" min="15" max="90" step="1" value="58" />
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-feather"></i> 毛細滲透暈染</span>
-              <strong id="valBleed">45%</strong>
-            </div>
-            <input type="range" id="rangeBleed" min="5" max="95" step="1" value="45" />
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-table-cells"></i> 摺疊 / 結點密度</span>
-              <strong id="valDensity">5</strong>
-            </div>
-            <input type="range" id="rangeDensity" min="2" max="10" step="1" value="5" />
-          </div>
-        </section>
-
-        <!-- 3. 織物與三維物理設定 -->
-        <section class="control-group">
-          <div class="group-header">
-            <h2><i class="fa-solid fa-shirt"></i> 織物與環境物理</h2>
-          </div>
-
-          <div class="pill-row">
-            <span class="pill-label"><i class="fa-solid fa-rug"></i> 織品材質</span>
-            <div class="pill-group" id="fabricMaterialGroup">
-              <button type="button" class="pill-btn active" data-mat="linen">天然亞麻</button>
-              <button type="button" class="pill-btn" data-mat="cotton">手織純棉</button>
-              <button type="button" class="pill-btn" data-mat="silk">素練真絲</button>
-            </div>
-          </div>
-
-          <div class="pill-row">
-            <span class="pill-label"><i class="fa-solid fa-shapes"></i> 布料形態</span>
-            <div class="pill-group" id="fabricShapeGroup">
-              <button type="button" class="pill-btn active" data-shape="square">方巾</button>
-              <button type="button" class="pill-btn" data-shape="scarf">長圍巾</button>
-              <button type="button" class="pill-btn" data-shape="drape">垂墜掛布</button>
-            </div>
-          </div>
-
-          <div class="slider-field">
-            <div class="slider-label">
-              <span><i class="fa-solid fa-fan"></i> 微風拂動強度</span>
-              <strong id="valWind">35%</strong>
-            </div>
-            <input type="range" id="rangeWind" min="0" max="100" step="1" value="35" />
-          </div>
-        </section>
-      </div>
+      <section class="sec">
+        <h2><span class="step">參</span><i class="fa-solid fa-toolbox"></i> 防染工具</h2>
+        <div class="tool-grid" id="tool-group">
+          <button class="tool-btn active" data-tool="select" data-lock><i class="fa-solid fa-arrow-pointer"></i><span>選取移動</span></button>
+          <!-- 其餘工具由 JS 依 TOOL_DEFS 產生 -->
+        </div>
+        <div class="slider-row">
+          <label for="sl-defsize">放置尺寸<output id="out-defsize">1.00</output></label>
+          <input type="range" id="sl-defsize" min="0.5" max="2" step="0.05" value="1">
+        </div>
+        <div class="slider-row">
+          <label for="sl-deftight">綁夾鬆緊<output id="out-deftight">80%</output></label>
+          <input type="range" id="sl-deftight" min="20" max="100" step="1" value="80">
+        </div>
+        <p class="tiny-note"><i class="fa-solid fa-lightbulb"></i> 越緊越白，鬆綁則邊緣暈染越明顯。</p>
+      </section>
     </aside>
+
+    <!-- 右側：染缸 / 拆解 / 屬性 -->
+    <aside id="panel-right" class="panel" aria-label="浸染流程">
+      <section class="sec" id="sec-props" hidden>
+        <h2><i class="fa-solid fa-sliders"></i> 選取工具 · <span id="prop-name">—</span></h2>
+        <div class="slider-row">
+          <label for="sl-rot">旋轉角度<output id="out-rot">0°</output></label>
+          <input type="range" id="sl-rot" min="-180" max="180" step="1" value="0">
+        </div>
+        <div class="slider-row">
+          <label for="sl-size">尺寸<output id="out-size">1.00</output></label>
+          <input type="range" id="sl-size" min="0.5" max="2" step="0.05" value="1">
+        </div>
+        <div class="slider-row">
+          <label for="sl-tight">鬆緊<output id="out-tight">80%</output></label>
+          <input type="range" id="sl-tight" min="20" max="100" step="1" value="80">
+        </div>
+        <div class="btn-row">
+          <button class="btn sm" id="btn-rot-l" data-tip="逆時針 15° (Q)"><i class="fa-solid fa-arrow-rotate-left"></i></button>
+          <button class="btn sm" id="btn-rot-r" data-tip="順時針 15° (E)"><i class="fa-solid fa-arrow-rotate-right"></i></button>
+          <button class="btn sm danger" id="btn-del"><i class="fa-solid fa-trash-can"></i> 刪除</button>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h2><span class="step">肆</span><i class="fa-solid fa-droplet"></i> 靛藍染缸</h2>
+        <div class="slider-row">
+          <label for="sl-soak">浸泡時間<output id="out-soak">4 分</output></label>
+          <input type="range" id="sl-soak" min="1" max="10" step="0.5" value="4" data-lock>
+        </div>
+        <div class="slider-row">
+          <label for="sl-conc">染液濃度<output id="out-conc">80%</output></label>
+          <input type="range" id="sl-conc" min="20" max="100" step="1" value="80" data-lock>
+        </div>
+        <button class="btn primary big" id="btn-dip" data-lock><i class="fa-solid fa-fill-drip"></i> 投入染缸</button>
+        <button class="btn big" id="btn-lift" disabled><i class="fa-solid fa-hand"></i> 提早取出</button>
+        <div class="dip-meter">
+          <span class="swatch" id="dip-swatch"></span>
+          <span>已浸染 <b id="dip-count">0</b> 次</span>
+          <span class="depth-name" id="depth-name">生成</span>
+        </div>
+        <ol id="dip-log" class="dip-log"></ol>
+      </section>
+
+      <section class="sec">
+        <h2><span class="step">伍</span><i class="fa-solid fa-wand-magic-sparkles"></i> 拆解攤平</h2>
+        <button class="btn big" id="btn-untie" data-lock><i class="fa-solid fa-scissors"></i> 拆除綁夾並攤平</button>
+        <button class="btn ghost big" id="btn-reset" data-lock><i class="fa-solid fa-box-open"></i> 換一塊新布</button>
+      </section>
+    </aside>
+
+    <!-- 流程狀態 -->
+    <div id="process" class="process" hidden>
+      <div class="process-label"><i class="fa-solid fa-hourglass-half fa-spin-pulse"></i> <span id="process-text">浸染中</span></div>
+      <div class="process-bar"><i id="process-fill"></i></div>
+    </div>
+
+    <div id="hint" class="hint"><i class="fa-solid fa-hand-pointer"></i> <span id="hint-text">拖曳旋轉視角，滾輪縮放。</span></div>
+
+    <!-- 攝影裁切框 -->
+    <div id="crop-layer" class="crop-layer" hidden>
+      <div id="crop-box" class="crop-box">
+        <span class="crop-grid"></span>
+        <span class="crop-label" id="crop-label">1920 × 1080</span>
+        <span class="crop-handle" id="crop-handle"><i class="fa-solid fa-up-right-and-down-left-from-center"></i></span>
+      </div>
+    </div>
+    <div id="flash" class="flash"></div>
+
+    <!-- 攝影工具列 -->
+    <div id="capture-bar" class="capture-bar" hidden>
+      <div class="cb-row">
+        <span class="cb-label"><i class="fa-solid fa-crop-simple"></i> 比例</span>
+        <div class="chip-group compact" id="ratio-group">
+          <button class="chip" data-ratio="free">自由</button>
+          <button class="chip" data-ratio="1:1">1:1</button>
+          <button class="chip" data-ratio="4:5">4:5</button>
+          <button class="chip active" data-ratio="16:9">16:9</button>
+          <button class="chip" data-ratio="9:16">9:16</button>
+          <button class="chip" data-ratio="3:2">3:2</button>
+          <button class="chip" data-ratio="custom">自訂</button>
+        </div>
+      </div>
+      <div class="cb-row">
+        <span class="cb-label"><i class="fa-solid fa-expand"></i> 輸出</span>
+        <input type="number" id="out-w" min="64" max="7680" value="1920" aria-label="輸出寬度"><span class="x">×</span>
+        <input type="number" id="out-h" min="64" max="7680" value="1080" aria-label="輸出高度" readonly><span class="unit">px</span>
+        <select id="rec-format" aria-label="錄影格式"></select>
+        <label class="check"><input type="checkbox" id="rec-audio" checked> 錄入音樂</label>
+      </div>
+      <div class="cb-row actions">
+        <button class="btn primary" id="btn-shot"><i class="fa-solid fa-camera"></i> 拍照</button>
+        <button class="btn rec" id="btn-rec"><i class="fa-solid fa-circle"></i> <span>開始錄影</span></button>
+        <span class="rec-time" id="rec-time"></span>
+        <button class="btn ghost" id="btn-cap-close" data-tip="關閉攝影模式"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+    </div>
+
+    <!-- 音樂播放器 -->
+    <div id="player" class="player">
+      <button class="mp-icon" id="mp-mini" aria-label="音樂播放器"><i class="fa-solid fa-music"></i></button>
+      <div class="mp-body">
+        <div class="mp-title"><i class="fa-solid fa-compact-disc" id="mp-disc"></i> <span id="mp-track">靛藍微風</span></div>
+        <div class="mp-ctrls">
+          <button id="mp-prev" aria-label="上一首"><i class="fa-solid fa-backward-step"></i></button>
+          <button id="mp-play" class="mp-play" aria-label="播放"><i class="fa-solid fa-play"></i></button>
+          <button id="mp-next" aria-label="下一首"><i class="fa-solid fa-forward-step"></i></button>
+          <i class="fa-solid fa-volume-low mp-vol-icon" id="mp-vol-icon"></i>
+          <input type="range" id="mp-vol" min="0" max="100" value="60" aria-label="音量">
+        </div>
+      </div>
+    </div>
+
+    <!-- 手機版面板切換 -->
+    <nav id="mobile-dock" class="mobile-dock" aria-label="面板切換">
+      <button data-target="panel-left"><i class="fa-solid fa-layer-group"></i><span>備布綁紮</span></button>
+      <button data-target="panel-right"><i class="fa-solid fa-droplet"></i><span>浸染拆解</span></button>
+    </nav>
   </main>
 
-  <!-- 典藏拍照與文字落款攝影棚 Modal -->
-  <div class="modal-backdrop is-hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="exportModalTitle"><i class="fa-solid fa-camera-retro"></i> 典藏拍照・題字與落款攝影棚</h2>
-        <button type="button" id="btnCloseExportModal" class="icon-btn" aria-label="關閉攝影棚">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="studio-preview-col">
-          <canvas id="studioExportCanvas" width="600" height="600"></canvas>
-          <p class="studio-preview-hint"><i class="fa-solid fa-crop-simple"></i> 即時成片預覽（含取景範圍、題字與朱印落款）</p>
-        </div>
-
-        <div class="studio-controls-col">
-          <div class="studio-field">
-            <label><i class="fa-solid fa-image"></i> 拍攝底圖與輸出尺寸</label>
-            <div class="studio-row-2">
-              <select id="exportSource">
-                <option value="3d">3D 立體實景拍攝</option>
-                <option value="2d">2D 純粹花紋展開圖</option>
-              </select>
-              <select id="exportRatio">
-                <option value="1080x1080">1:1 正方 (1080×1080)</option>
-                <option value="1080x1350">4:5 藝文貼文 (1080×1350)</option>
-                <option value="1080x1920">9:16 限動海報 (1080×1920)</option>
-                <option value="1920x1080">16:9 寬幅桌面 (1920×1080)</option>
-                <option value="custom">自訂寬高像素</option>
-              </select>
-            </div>
-            <div class="studio-row-2 is-hidden" id="customSizeRow" style="margin-top:0.4rem;">
-              <input type="number" id="customWidth" value="1200" min="300" max="4096" placeholder="寬度 px" />
-              <input type="number" id="customHeight" value="900" min="300" max="4096" placeholder="高度 px" />
-            </div>
-          </div>
-
-          <div class="studio-field">
-            <label><i class="fa-solid fa-magnifying-glass-plus"></i> 預覽取景範圍（縮放與位移）</label>
-            <div class="studio-sliders-3">
-              <input type="range" id="exportZoom" min="60" max="200" value="100" title="縮放比例" />
-              <input type="range" id="exportPanX" min="-50" max="50" value="0" title="水平位移" />
-              <input type="range" id="exportPanY" min="-50" max="50" value="0" title="垂直位移" />
-            </div>
-          </div>
-
-          <div class="studio-field">
-            <label><i class="fa-solid fa-pen-nib"></i> 加註文字與字體選擇</label>
-            <input type="text" id="exportText" placeholder="輸入詩句或作品題名（例：一染青藍・歲月靜好）" value="藍染｜一抹東方靛藍" />
-            <div class="studio-row-2" style="margin-top:0.4rem;">
-              <select id="exportFont">
-                <option value="'Noto Serif TC', serif">思源宋體（典雅襯線）</option>
-                <option value="'Ma Shan Zheng', cursive">馬善政楷書（毛筆書法）</option>
-                <option value="'Zhi Mang Xing', cursive">志莽行書（狂草手寫）</option>
-                <option value="'Zen Maru Gothic', sans-serif">文青圓體（溫潤手札）</option>
-                <option value="'Noto Sans TC', sans-serif">思源黑體（極簡現代）</option>
-                <option value="'Cormorant Garamond', serif">法式襯線（英文藝術）</option>
-              </select>
-              <select id="exportTextDir">
-                <option value="horizontal">橫書排版</option>
-                <option value="vertical">直書排版</option>
-              </select>
-            </div>
-            <div class="studio-row-2" style="margin-top:0.4rem;">
-              <input type="range" id="exportFontSize" min="18" max="96" value="38" title="文字大小" />
-              <input type="color" id="exportTextColor" value="#162944" title="文字顏色" />
-            </div>
-          </div>
-
-          <div class="studio-field">
-            <label><i class="fa-solid fa-stamp"></i> 傳統朱印落款</label>
-            <div class="studio-row-2">
-              <input type="text" id="exportSealText" maxlength="4" placeholder="1~4字落款（空白不蓋）" value="藍染工坊" />
-              <select id="exportSealStyle">
-                <option value="zhuwen">朱文印（紅字白底）</option>
-                <option value="baiwen">白文印（白字紅底）</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="modal-footer-actions">
-            <button type="button" id="btnDownloadStudioPhoto" class="btn-primary" style="width:100%; justify-content:center;">
-              <i class="fa-solid fa-download"></i> 下載典藏高解析照片 (PNG)
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 頁尾：依規範呈現 FB 粉絲專頁 ICON 與版權聲明 -->
+  <!-- ===== 頁尾 ===== -->
   <footer class="site-footer">
-    <div class="footer-social">
-      <a
-        href="https://www.facebook.com/happyliyuchilltiger/"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="fb-link"
-        aria-label="前往快樂鯉魚秋老虎 Facebook 粉絲專頁"
-      >
-        <i class="fa-brands fa-facebook"></i>
-        <span>快樂鯉魚秋老虎</span>
-      </a>
-    </div>
-    <p class="footer-copyright">Copyright © Liyuchiutiger Gongminshen</p>
+    <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-facebook"></i> 快樂鯉魚秋老虎</a>
+    <p>Copyright © Liyuchiutiger Gongminshen</p>
   </footer>
+</div>
 
-  <!-- 左下角可自由拖曳吉祥物 -->
-  <div
-    id="mascotWidget"
-    class="mascot-widget"
-    role="img"
-    aria-label="快樂鯉魚秋老虎吉祥物（可拖曳移動）"
-    title="拖曳我移動到任何地方"
-  >
-    <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy 吉祥物" draggable="false" />
+<!-- 吉祥物 -->
+<img id="mascot" class="mascot" src="image/LiyuChillGuy.svg" alt="吉祥物 Liyu Chill Guy" draggable="false">
+
+<!-- 後製編輯器 -->
+<div id="editor-modal" class="modal" hidden>
+  <div class="modal-card editor">
+    <header class="modal-head">
+      <h3><i class="fa-solid fa-pen-nib"></i> 藝術後製 · 題字落款</h3>
+      <button class="icon-btn" data-close aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="editor-body">
+      <div class="editor-canvas-wrap"><canvas id="ed-canvas"></canvas></div>
+      <div class="editor-side">
+        <div class="tabs" id="ed-tabs">
+          <button class="tab active" data-tab="text"><i class="fa-solid fa-font"></i> 題字</button>
+          <button class="tab" data-tab="seal"><i class="fa-solid fa-stamp"></i> 落款</button>
+          <button class="tab" data-tab="layers"><i class="fa-solid fa-layer-group"></i> 圖層</button>
+        </div>
+        <div class="tab-pane active" data-pane="text">
+          <textarea id="ed-text" rows="3">靛青入布
+一期一會</textarea>
+          <div class="field"><label for="ed-font">字體</label><select id="ed-font"></select></div>
+          <div class="field"><label for="ed-size">大小 <output id="ed-size-out">64</output></label><input type="range" id="ed-size" min="16" max="240" value="64"></div>
+          <div class="field inline">
+            <label for="ed-color">顏色</label><input type="color" id="ed-color" value="#f5f1e8">
+            <div class="swatches" data-for="ed-color">
+              <button style="--c:#f5f1e8" data-c="#f5f1e8"></button><button style="--c:#1e2a3a" data-c="#1e2a3a"></button>
+              <button style="--c:#1e3a5f" data-c="#1e3a5f"></button><button style="--c:#b8322a" data-c="#b8322a"></button>
+              <button style="--c:#c9a96e" data-c="#c9a96e"></button>
+            </div>
+          </div>
+          <label class="check"><input type="checkbox" id="ed-vertical" checked> 直書（由右至左）</label>
+          <button class="btn primary" id="ed-add-text"><i class="fa-solid fa-plus"></i> 新增題字</button>
+        </div>
+        <div class="tab-pane" data-pane="seal">
+          <div class="field"><label for="ed-seal-text">印文（1–4 字）</label><input type="text" id="ed-seal-text" maxlength="4" value="藍染"></div>
+          <div class="field"><label>形制</label>
+            <div class="chip-group compact" id="ed-seal-shape">
+              <button class="chip active" data-v="square"><i class="fa-regular fa-square"></i> 方章</button>
+              <button class="chip" data-v="round"><i class="fa-regular fa-circle"></i> 圓章</button>
+            </div>
+          </div>
+          <div class="field"><label>刻法</label>
+            <div class="chip-group compact" id="ed-seal-style">
+              <button class="chip active" data-v="yin">陰刻 · 白文</button>
+              <button class="chip" data-v="yang">陽刻 · 朱文</button>
+            </div>
+          </div>
+          <div class="field"><label for="ed-seal-size">印章大小 <output id="ed-seal-size-out">12%</output></label><input type="range" id="ed-seal-size" min="4" max="35" value="12"></div>
+          <div class="field inline">
+            <label>印泥</label>
+            <div class="swatches" id="ed-seal-colors">
+              <button class="active" style="--c:#b8322a" data-c="#b8322a" title="朱砂"></button>
+              <button style="--c:#c8443a" data-c="#c8443a" title="硃紅"></button>
+              <button style="--c:#8f2427" data-c="#8f2427" title="胭脂"></button>
+              <button style="--c:#1e3a5f" data-c="#1e3a5f" title="靛藍"></button>
+              <button style="--c:#2b2b2b" data-c="#2b2b2b" title="墨"></button>
+            </div>
+          </div>
+          <button class="btn primary" id="ed-add-seal"><i class="fa-solid fa-stamp"></i> 加蓋印章</button>
+        </div>
+        <div class="tab-pane" data-pane="layers">
+          <ul id="ed-layers" class="layer-list"></ul>
+          <p class="tiny-note"><i class="fa-solid fa-arrows-up-down-left-right"></i> 直接在畫面上拖曳文字或印章即可調整位置。</p>
+        </div>
+        <div class="editor-export">
+          <button class="btn" id="ed-dl-jpg"><i class="fa-solid fa-image"></i> 下載 JPG</button>
+          <button class="btn primary" id="ed-dl-png"><i class="fa-solid fa-download"></i> 下載 PNG</button>
+        </div>
+      </div>
+    </div>
   </div>
+</div>
 
-  <script type="module" src="js/main.js"></script>
+<!-- 說明 -->
+<div id="help-modal" class="modal" hidden>
+  <div class="modal-card help">
+    <header class="modal-head">
+      <h3><i class="fa-solid fa-book-open"></i> 藍染工序 · 使用說明</h3>
+      <button class="icon-btn" data-close aria-label="關閉"><i class="fa-solid fa-xmark"></i></button>
+    </header>
+    <div class="help-body">
+      <ol class="help-steps">
+        <li><b><i class="fa-solid fa-scroll"></i> 備布</b>：選擇棉、麻、絲、紗等布料基底。</li>
+        <li><b><i class="fa-solid fa-layer-group"></i> 摺疊</b>：平摺、方形摺、三角摺、扇形摺或揉捏；調整摺數、角度與壓緊程度。</li>
+        <li><b><i class="fa-solid fa-toolbox"></i> 綁夾</b>：選擇彈珠、筷子、木夾、燕尾夾、棉繩或木板，點擊布面放置。點選已放置的工具可拖曳移動、旋轉（Q / E）或刪除（Delete）。</li>
+        <li><b><i class="fa-solid fa-fill-drip"></i> 浸染</b>：設定浸泡時間與濃度後投入染缸，取出後觀察「黃綠 → 淺藍 → 深靛藍」的氧化變化。</li>
+        <li><b><i class="fa-solid fa-repeat"></i> 疊染</b>：可反覆浸染加深層次，也可在中途增減夾具，做出多層次藍白漸層。</li>
+        <li><b><i class="fa-solid fa-scissors"></i> 拆解</b>：一鍵拆除綁夾並攤平，欣賞獨一無二的花紋；或用 <i class="fa-solid fa-eye"></i> 暫時展開檢視。</li>
+        <li><b><i class="fa-solid fa-camera"></i> 攝影</b>：選擇比例與尺寸，拖曳裁切框構圖後拍照或錄影，並可題字、落款後下載。</li>
+        <li><b><i class="fa-solid fa-file-export"></i> 存檔</b>：匯出 JSON 保存完整進度，日後匯入即可繼續創作。</li>
+      </ol>
+      <p class="tiny-note">快捷鍵：Ctrl+Z 復原 · Ctrl+Y 重做 · Esc 返回選取 · Delete 刪除工具 · Q / E 旋轉</p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="file-import" accept=".json,application/json" hidden>
+
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

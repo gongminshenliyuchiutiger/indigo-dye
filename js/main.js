@@ -1,764 +1,815 @@
-import {
-  renderIndigoPattern,
-  TECHNIQUE_META,
-  INDIGO_STAGES,
-} from "./patternGenerator.js";
-import { IndigoScene3D } from "./scene3d.js";
-import { initDraggableMascot } from "./mascot.js";
-import { DIYWorkbench } from "./diyWorkbench.js";
-import { HealingAudioEngine } from "./healingAudio.js";
-import { MediaStudio } from "./mediaStudio.js";
+// 主程式：串聯 3D 場景、布料物理、工具互動、藍染工藝流程、歷史紀錄、攝影後製、音樂與存檔
+import * as THREE from 'three';
+import { RES, CLOTHS, depthName, dyeToCss } from './config.js';
+import { FOLD_TYPES, defaultFold } from './fold.js';
+import { TOOL_DEFS, buildToolMesh, disposeGroup, setToolEnv } from './tools.js';
+import { computeDip, averageDepth, warmup } from './dye.js';
+import { Cloth } from './cloth.js';
+import { createScene, CLOTH_HOME, VAT_POS, VAT, SCENE_CENTER } from './scene.js';
+import { History } from './history.js';
+import { AudioEngine, TRACKS } from './audio.js';
+import { Capture, stamp } from './capture.js';
+import { Editor } from './editor.js';
+import { serialize, deserialize } from './project.js';
+import { initMascot } from './mascot.js';
 
-// 系統核心狀態
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+// ---------- Toast ----------
+let toastTimer = null;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ---------- 初始化核心 ----------
+const canvas = $('gl');
+const stage = $('stage');
+const { renderer, scene, camera, controls, vat, drips, envTex } = createScene(canvas);
+setToolEnv(envTex);
+
+const cloth = new Cloth();
+cloth.group.position.copy(CLOTH_HOME);
+scene.add(cloth.group);
+
+const toolsGroup = new THREE.Group();
+toolsGroup.name = 'toolsGroup';
+cloth.group.add(toolsGroup);
+
+const audio = new AudioEngine();
+const history = new History(80);
+const editor = new Editor($('editor-modal'), { toast, audio });
+const capture = new Capture({
+  stage, canvas, renderer,
+  renderFn: () => renderer.render(scene, camera),
+  audio,
+  onPhoto: img => editor.open(img),
+  toast,
+});
+capture.onClose = () => $('btn-capture').classList.remove('active');
+
+initMascot($('mascot'));
+
+// ---------- 應用程式狀態 ----------
 const state = {
-  mode: "preset", // "preset" | "diy"
-  technique: "kumo",
-  dips: 3,
-  oxidation: 100,
-  resist: 58,
-  bleed: 45,
-  density: 5,
-  material: "linen",
-  shape: "square",
-  wind: 35,
-  seed: 42,
-  folds: ["v", "h"],
-  crumple: 0,
-  twist: 0,
-  bindings: [
-    { type: "marble", x: 0.32, y: 0.32, size: 0.12, angle: 0 },
-    { type: "chopstick", x: 0.72, y: 0.68, size: 0.1, angle: Math.PI / 4, length: 0.22 },
-  ],
-  vatPasses: [],
+  cloth: 'cotton',
+  fold: defaultFold(),
+  tools: [],
+  dips: [],
+  D: new Float32Array(RES * RES),
 };
 
-// Undo / Redo 歷史堆疊
-const undoStack = [];
-const redoStack = [];
-const MAX_HISTORY = 40;
-
-const textureCanvas = document.createElement("canvas");
-textureCanvas.width = 512;
-textureCanvas.height = 512;
-
-// DOM 元件
-const canvasContainer = document.getElementById("canvasContainer");
-const previewCanvas = document.getElementById("patternPreviewCanvas");
-const preview2dCard = document.getElementById("preview2dCard");
-const btnToggle2D = document.getElementById("btnToggle2D");
-const btnClose2D = document.getElementById("btnClose2D");
-const btnResetCamera = document.getElementById("btnResetCamera");
-const btnRandomSeed = document.getElementById("btnRandomSeed");
-const btnSimulateDip = document.getElementById("btnSimulateDip");
-const btnToggleCraftStage = document.getElementById("btnToggleCraftStage");
-
-const btnUndo = document.getElementById("btnUndo");
-const btnRedo = document.getElementById("btnRedo");
-const btnMusicToggle = document.getElementById("btnMusicToggle");
-const musicLabel = document.getElementById("musicLabel");
-const btnImportJson = document.getElementById("btnImportJson");
-const btnExportJson = document.getElementById("btnExportJson");
-const jsonFileInput = document.getElementById("jsonFileInput");
-const btnRecordVideo = document.getElementById("btnRecordVideo");
-const recordLabel = document.getElementById("recordLabel");
-const btnOpenStudio = document.getElementById("btnOpenStudio");
-
-const colorSwatch = document.getElementById("colorSwatch");
-const colorName = document.getElementById("colorName");
-const colorDesc = document.getElementById("colorDesc");
-const techniquePoetic = document.getElementById("techniquePoetic");
-
-const rangeDips = document.getElementById("rangeDips");
-const rangeOxidation = document.getElementById("rangeOxidation");
-const rangeResist = document.getElementById("rangeResist");
-const rangeBleed = document.getElementById("rangeBleed");
-const rangeDensity = document.getElementById("rangeDensity");
-const rangeWind = document.getElementById("rangeWind");
-
-const valDips = document.getElementById("valDips");
-const valOxidation = document.getElementById("valOxidation");
-const valResist = document.getElementById("valResist");
-const valBleed = document.getElementById("valBleed");
-const valDensity = document.getElementById("valDensity");
-const valWind = document.getElementById("valWind");
-
-const presetSection = document.getElementById("presetSection");
-const diySection = document.getElementById("diySection");
-const foldBadge = document.getElementById("foldBadge");
-const foldHistory = document.getElementById("foldHistory");
-const diyBoardCanvas = document.getElementById("diyBoardCanvas");
-const selectedToolBar = document.getElementById("selectedToolBar");
-const selectedToolLabel = document.getElementById("selectedToolLabel");
-const btnDeleteSelected = document.getElementById("btnDeleteSelected");
-
-const rangeToolSize = document.getElementById("rangeToolSize");
-const rangeToolAngle = document.getElementById("rangeToolAngle");
-const valToolSize = document.getElementById("valToolSize");
-const valToolAngle = document.getElementById("valToolAngle");
-const rangeCrumple = document.getElementById("rangeCrumple");
-const rangeTwist = document.getElementById("rangeTwist");
-const valCrumple = document.getElementById("valCrumple");
-const valTwist = document.getElementById("valTwist");
-
-const vatPassBadge = document.getElementById("vatPassBadge");
-const vatHistoryLog = document.getElementById("vatHistoryLog");
-
-// 初始化 3D 舞台、吉祥物、療癒音景、攝影棚
-const scene3D = new IndigoScene3D(canvasContainer);
-initDraggableMascot(document.getElementById("mascotWidget"));
-const healingAudio = new HealingAudioEngine();
-const mediaStudio = new MediaStudio(scene3D, () => textureCanvas);
-
-let updateTimer = null;
-let oxidationAnimId = null;
-
-function cloneStateSnapshot() {
-  return JSON.parse(
-    JSON.stringify({
-      mode: state.mode,
-      technique: state.technique,
-      dips: state.dips,
-      oxidation: state.oxidation,
-      resist: state.resist,
-      bleed: state.bleed,
-      density: state.density,
-      material: state.material,
-      shape: state.shape,
-      wind: state.wind,
-      seed: state.seed,
-      folds: state.folds,
-      crumple: state.crumple,
-      twist: state.twist,
-      bindings: state.bindings,
-      vatPasses: state.vatPasses,
-    })
-  );
-}
-
-function pushUndoSnapshot() {
-  undoStack.push(cloneStateSnapshot());
-  if (undoStack.length > MAX_HISTORY) undoStack.shift();
-  redoStack.length = 0;
-  updateHistoryButtons();
-}
-
-function restoreSnapshot(snap) {
-  Object.assign(state, snap);
-  syncAllUIWithState();
-  refreshPattern(true);
-}
-
-function updateHistoryButtons() {
-  btnUndo.disabled = undoStack.length === 0;
-  btnRedo.disabled = redoStack.length === 0;
-}
-
-btnUndo.addEventListener("click", () => {
-  if (undoStack.length === 0) return;
-  redoStack.push(cloneStateSnapshot());
-  const prev = undoStack.pop();
-  restoreSnapshot(prev);
-  updateHistoryButtons();
-});
-
-btnRedo.addEventListener("click", () => {
-  if (redoStack.length === 0) return;
-  undoStack.push(cloneStateSnapshot());
-  const next = redoStack.pop();
-  restoreSnapshot(next);
-  updateHistoryButtons();
-});
-
-document.addEventListener("keydown", (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
-    if (document.activeElement?.tagName === "INPUT") return;
-    e.preventDefault();
-    btnUndo.click();
-  } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) {
-    if (document.activeElement?.tagName === "INPUT") return;
-    e.preventDefault();
-    btnRedo.click();
-  }
-});
-
-function updateColorBadge() {
-  const stage = INDIGO_STAGES[Math.min(INDIGO_STAGES.length - 1, Math.max(0, state.dips - 1))];
-  const ox = state.oxidation / 100;
-  const leuco = [
-    Math.min(255, stage.rgb[0] + 42),
-    Math.min(255, stage.rgb[1] + 72),
-    Math.max(40, stage.rgb[2] - 28),
-  ];
-  const r = Math.round(leuco[0] + (stage.rgb[0] - leuco[0]) * ox);
-  const g = Math.round(leuco[1] + (stage.rgb[1] - leuco[1]) * ox);
-  const b = Math.round(leuco[2] + (stage.rgb[2] - leuco[2]) * ox);
-
-  colorSwatch.style.background = `rgb(${r}, ${g}, ${b})`;
-  colorName.textContent = stage.name;
-  colorDesc.textContent =
-    state.oxidation < 50 ? "還原顯色中・剛離染缸的青綠微光" : stage.desc;
-}
-
-function updateStageToggleBtn() {
-  if (state.mode !== "diy") {
-    btnToggleCraftStage.classList.add("is-hidden");
-    return;
-  }
-  btnToggleCraftStage.classList.remove("is-hidden");
-  if (scene3D.stageMode === "craft") {
-    btnToggleCraftStage.innerHTML = '<i class="fa-solid fa-shirt"></i><span>拆線展開預覽</span>';
-  } else {
-    btnToggleCraftStage.innerHTML = '<i class="fa-solid fa-table"></i><span>回到桌案綁紮</span>';
-  }
-}
-
-function refreshPattern(immediate = false) {
-  const run = () => {
-    renderIndigoPattern(textureCanvas, state, 512);
-    scene3D.updatePatternCanvas(textureCanvas);
-    scene3D.updateCraftState(state);
-
-    const pCtx = previewCanvas.getContext("2d");
-    pCtx.drawImage(textureCanvas, 0, 0, previewCanvas.width, previewCanvas.height);
-    updateColorBadge();
-  };
-
-  if (immediate) {
-    run();
-  } else {
-    clearTimeout(updateTimer);
-    updateTimer = setTimeout(run, 25);
-  }
-}
-
-const TOOL_NAMES = {
-  marble: "彈珠",
-  chopstick: "筷子",
-  clamp: "木夾子",
-  thread: "棉線結",
-};
-
-const diyWorkbench = new DIYWorkbench(diyBoardCanvas, state, {
-  onBeforeMutate: () => pushUndoSnapshot(),
-  onChange: () => refreshPattern(true),
-  onSelectChange: (item) => {
-    if (!item) {
-      selectedToolBar.classList.add("is-hidden");
-      return;
-    }
-    selectedToolBar.classList.remove("is-hidden");
-    selectedToolLabel.innerHTML = `<i class="fa-solid fa-check-double"></i> 已選取：${TOOL_NAMES[item.type] || "工具"}`;
-    const sz = Math.round((item.size || 0.11) * 100);
-    rangeToolSize.value = sz;
-    valToolSize.textContent = sz <= 8 ? "小" : sz <= 14 ? "中" : "大";
-    const deg = Math.round(((item.angle || 0) * 180) / Math.PI) % 180;
-    rangeToolAngle.value = deg < 0 ? deg + 180 : deg;
-    valToolAngle.textContent = `${rangeToolAngle.value}°`;
-  },
-});
-
-btnDeleteSelected.addEventListener("click", () => {
-  diyWorkbench.deleteSelected();
-});
-
-// 3D 桌案上直接點擊綁紮或移除
-scene3D.onClothClick = (nx, ny) => {
-  if (diyWorkbench.activeTool === "eraser") {
-    diyWorkbench._eraseNearest(nx, ny);
-    return;
-  }
-  pushUndoSnapshot();
-  state.bindings.push({
-    type: diyWorkbench.activeTool === "select" ? "marble" : diyWorkbench.activeTool,
-    x: nx,
-    y: ny,
-    size: diyWorkbench.toolSize,
-    angle: diyWorkbench.toolAngle,
-    length: 0.24,
-  });
-  diyWorkbench.renderBoard();
-  refreshPattern(true);
-};
-
-const FOLD_LABELS = {
-  h: "橫對摺",
-  v: "縱對摺",
-  diag: "三角摺",
-  accordionH: "橫風琴摺",
-  accordionV: "縱風琴摺",
-};
-
-function updateFoldStatusUI() {
-  let layers = 1;
-  for (const f of state.folds) {
-    layers *= f === "accordionH" || f === "accordionV" ? 3 : 2;
-  }
-  foldBadge.textContent = state.folds.length === 0 ? "未摺疊 (1 層)" : `已摺 ${state.folds.length} 次 (${layers} 層)`;
-  foldHistory.textContent =
-    state.folds.length === 0
-      ? "目前為平攤原胚布，點擊上方按鈕即可開始摺疊。"
-      : `摺疊順序：${state.folds.map((f) => FOLD_LABELS[f] || f).join(" → ")}`;
-  diyWorkbench.renderBoard();
-}
-
-function updateVatStatusUI() {
-  const count = state.vatPasses.length;
-  vatPassBadge.textContent = count === 0 ? "尚未入缸" : `已套染 ${count} 回合`;
-  if (count === 0) {
-    vatHistoryLog.textContent = "提示：綁好工具後點「投入染缸浸染」→「取出空氣氧化」→ 可改綁或加夾再投入！";
-  } else {
-    const summary = state.vatPasses
-      .map((p, i) => `第${i + 1}輪(${p.bindings.length}件工具)`)
-      .join(" → ");
-    vatHistoryLog.textContent = `染缸歷程：${summary}`;
-  }
-}
-
-function syncAllUIWithState() {
-  // 模式分頁
-  document.querySelectorAll(".mode-tab").forEach((el) => {
-    const active = el.dataset.mode === state.mode;
-    el.classList.toggle("active", active);
-    el.setAttribute("aria-selected", active ? "true" : "false");
-  });
-  presetSection.classList.toggle("is-hidden", state.mode === "diy");
-  diySection.classList.toggle("is-hidden", state.mode !== "diy");
-  scene3D.setStageMode(state.mode === "diy" ? "craft" : "hang");
-
-  // 滑桿
-  rangeDips.value = state.dips;
-  valDips.textContent = `${state.dips} 次`;
-  rangeOxidation.value = state.oxidation;
-  valOxidation.textContent = `${state.oxidation}%`;
-  rangeResist.value = state.resist;
-  valResist.textContent = `${state.resist}%`;
-  rangeBleed.value = state.bleed;
-  valBleed.textContent = `${state.bleed}%`;
-  rangeDensity.value = state.density;
-  valDensity.textContent = `${state.density}`;
-  rangeWind.value = state.wind;
-  valWind.textContent = `${state.wind}%`;
-  scene3D.setWindStrength(state.wind / 100);
-
-  rangeCrumple.value = state.crumple;
-  valCrumple.textContent = `${state.crumple}%`;
-  rangeTwist.value = state.twist;
-  valTwist.textContent = `${state.twist} 圈`;
-
-  // 材質與形狀
-  document.querySelectorAll("#fabricMaterialGroup .pill-btn").forEach((el) => {
-    el.classList.toggle("active", el.dataset.mat === state.material);
-  });
-  scene3D.setMaterial(state.material);
-
-  document.querySelectorAll("#fabricShapeGroup .pill-btn").forEach((el) => {
-    el.classList.toggle("active", el.dataset.shape === state.shape);
-  });
-  scene3D.setShape(state.shape);
-
-  updateFoldStatusUI();
-  updateVatStatusUI();
-  updateStageToggleBtn();
-}
-
-// 模式切換
-document.querySelector(".mode-tabs").addEventListener("click", (e) => {
-  const tab = e.target.closest(".mode-tab");
-  if (!tab || tab.dataset.mode === state.mode) return;
-  pushUndoSnapshot();
-  state.mode = tab.dataset.mode;
-  syncAllUIWithState();
-  refreshPattern(true);
-});
-
-btnToggleCraftStage.addEventListener("click", () => {
-  const next = scene3D.stageMode === "craft" ? "hang" : "craft";
-  scene3D.setStageMode(next);
-  updateStageToggleBtn();
-});
-
-// 摺疊操作
-document.getElementById("foldActions").addEventListener("click", (e) => {
-  const btn = e.target.closest(".fold-btn");
-  if (!btn) return;
-  if (btn.id === "btnUndoFold") {
-    if (state.folds.length > 0) {
-      pushUndoSnapshot();
-      state.folds.pop();
-      updateFoldStatusUI();
-      refreshPattern(true);
-    }
-    return;
-  }
-  const foldType = btn.dataset.fold;
-  if (foldType && state.folds.length < 6) {
-    pushUndoSnapshot();
-    state.folds.push(foldType);
-    updateFoldStatusUI();
-    refreshPattern(true);
-  }
-});
-
-// 工具選擇
-document.getElementById("toolGrid").addEventListener("click", (e) => {
-  const btn = e.target.closest(".tool-btn");
-  if (!btn) return;
-  document.querySelectorAll(".tool-btn").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
-  diyWorkbench.setTool(btn.dataset.tool);
-});
-
-document.getElementById("btnUndoBinding").addEventListener("click", () => {
-  if (state.bindings.length > 0) {
-    pushUndoSnapshot();
-    state.bindings.pop();
-    diyWorkbench.clearSelection();
-    refreshPattern(true);
-  }
-});
-
-document.getElementById("btnClearBindings").addEventListener("click", () => {
-  if (state.bindings.length === 0) return;
-  pushUndoSnapshot();
-  state.bindings = [];
-  diyWorkbench.clearSelection();
-  refreshPattern(true);
-});
-
-rangeToolSize.addEventListener("input", () => {
-  const v = parseInt(rangeToolSize.value, 10);
-  diyWorkbench.setToolSize(v);
-  valToolSize.textContent = v <= 8 ? "小" : v <= 14 ? "中" : "大";
-});
-
-rangeToolAngle.addEventListener("input", () => {
-  const deg = parseInt(rangeToolAngle.value, 10);
-  diyWorkbench.setToolAngle(deg);
-  valToolAngle.textContent = `${deg}°`;
-});
-
-rangeCrumple.addEventListener("input", () => {
-  state.crumple = parseInt(rangeCrumple.value, 10);
-  valCrumple.textContent = `${state.crumple}%`;
-  refreshPattern();
-});
-
-rangeTwist.addEventListener("input", () => {
-  state.twist = parseFloat(rangeTwist.value);
-  valTwist.textContent = `${state.twist} 圈`;
-  refreshPattern();
-});
-
-// 步驟三：真實染缸流程（投入染缸 -> 取出空氣氧化 -> 洗淨重染）
-function runOxidationAnimation() {
-  if (oxidationAnimId) {
-    cancelAnimationFrame(oxidationAnimId);
-    oxidationAnimId = null;
-  }
-  btnSimulateDip.classList.add("is-running");
-  let progress = state.oxidation;
-
-  const step = () => {
-    progress += 1.8;
-    const ox = Math.min(100, Math.round(progress));
-    state.oxidation = ox;
-    rangeOxidation.value = ox;
-    valOxidation.textContent = `${ox}%`;
-    refreshPattern(true);
-
-    if (ox < 100) {
-      oxidationAnimId = requestAnimationFrame(step);
-    } else {
-      btnSimulateDip.classList.remove("is-running");
-      oxidationAnimId = null;
-    }
-  };
-  step();
-}
-
-document.getElementById("btnDipIntoVat").addEventListener("click", () => {
-  pushUndoSnapshot();
-  state.vatPasses.push(
-    JSON.parse(
-      JSON.stringify({
-        folds: state.folds,
-        bindings: state.bindings,
-        crumple: state.crumple,
-        twist: state.twist,
-        bleed: state.bleed,
-        resist: state.resist,
-        seed: state.seed,
-      })
-    )
-  );
-  // 剛投入染缸時，呈現青綠還原色
-  state.oxidation = 0;
-  state.dips = Math.min(8, Math.max(state.dips, state.vatPasses.length + 1));
-  rangeOxidation.value = 0;
-  valOxidation.textContent = "0%";
-  rangeDips.value = state.dips;
-  valDips.textContent = `${state.dips} 次`;
-  updateVatStatusUI();
-  refreshPattern(true);
-});
-
-document.getElementById("btnLiftAndOxidize").addEventListener("click", () => {
-  state.oxidation = 0;
-  runOxidationAnimation();
-});
-
-document.getElementById("btnResetVat").addEventListener("click", () => {
-  pushUndoSnapshot();
-  state.vatPasses = [];
-  state.oxidation = 100;
-  rangeOxidation.value = 100;
-  valOxidation.textContent = "100%";
-  updateVatStatusUI();
-  refreshPattern(true);
-});
-
-// 經典技法切換
-document.getElementById("techniqueGrid").addEventListener("click", (e) => {
-  const btn = e.target.closest(".tech-card");
-  if (!btn) return;
-  pushUndoSnapshot();
-  document.querySelectorAll(".tech-card").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
-  state.technique = btn.dataset.tech;
-  techniquePoetic.textContent = TECHNIQUE_META[state.technique]?.poetic || "";
-  refreshPattern(true);
-});
-
-// 織物材質與形狀
-document.getElementById("fabricMaterialGroup").addEventListener("click", (e) => {
-  const btn = e.target.closest(".pill-btn");
-  if (!btn) return;
-  pushUndoSnapshot();
-  document.querySelectorAll("#fabricMaterialGroup .pill-btn").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
-  state.material = btn.dataset.mat;
-  scene3D.setMaterial(state.material);
-  refreshPattern(true);
-});
-
-document.getElementById("fabricShapeGroup").addEventListener("click", (e) => {
-  const btn = e.target.closest(".pill-btn");
-  if (!btn) return;
-  pushUndoSnapshot();
-  document.querySelectorAll("#fabricShapeGroup .pill-btn").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
-  state.shape = btn.dataset.shape;
-  scene3D.setShape(state.shape);
-});
-
-// 染缸工藝參數滑桿
-rangeDips.addEventListener("input", () => {
-  state.dips = parseInt(rangeDips.value, 10);
-  valDips.textContent = `${state.dips} 次`;
-  refreshPattern();
-});
-
-rangeOxidation.addEventListener("input", () => {
-  state.oxidation = parseInt(rangeOxidation.value, 10);
-  valOxidation.textContent = `${state.oxidation}%`;
-  refreshPattern();
-});
-
-rangeResist.addEventListener("input", () => {
-  state.resist = parseInt(rangeResist.value, 10);
-  valResist.textContent = `${state.resist}%`;
-  refreshPattern();
-});
-
-rangeBleed.addEventListener("input", () => {
-  state.bleed = parseInt(rangeBleed.value, 10);
-  valBleed.textContent = `${state.bleed}%`;
-  refreshPattern();
-});
-
-rangeDensity.addEventListener("input", () => {
-  state.density = parseInt(rangeDensity.value, 10);
-  valDensity.textContent = `${state.density}`;
-  refreshPattern();
-});
-
-rangeWind.addEventListener("input", () => {
-  state.wind = parseInt(rangeWind.value, 10);
-  valWind.textContent = `${state.wind}%`;
-  scene3D.setWindStrength(state.wind / 100);
-});
-
-btnRandomSeed.addEventListener("click", () => {
-  pushUndoSnapshot();
-  state.seed = Math.floor(Math.random() * 99999) + 1;
-  refreshPattern(true);
-});
-
-btnToggle2D.addEventListener("click", () => preview2dCard.classList.toggle("is-hidden"));
-btnClose2D.addEventListener("click", () => preview2dCard.classList.add("is-hidden"));
-btnResetCamera.addEventListener("click", () => scene3D.resetCamera());
-
-btnSimulateDip.addEventListener("click", () => {
-  if (scene3D.stageMode === "craft") {
-    scene3D.setStageMode("hang");
-    updateStageToggleBtn();
-  }
-  state.oxidation = 0;
-  runOxidationAnimation();
-});
-
-// 療癒音樂開關
-btnMusicToggle.addEventListener("click", () => {
-  const playing = healingAudio.toggle();
-  btnMusicToggle.classList.toggle("is-playing", playing);
-  musicLabel.textContent = playing ? "音景播放中" : "療癒音樂";
-});
-
-// JSON 匯出與匯入
-btnExportJson.addEventListener("click", () => {
-  const payload = {
-    app: "藍染｜indigo dye",
-    version: 2,
-    exportedAt: new Date().toISOString(),
-    project: cloneStateSnapshot(),
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `indigo-dye-project-${Date.now()}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-});
-
-btnImportJson.addEventListener("click", () => jsonFileInput.click());
-jsonFileInput.addEventListener("change", (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      const proj = parsed.project || parsed;
-      if (!proj || typeof proj !== "object") throw new Error("格式不正確");
-      pushUndoSnapshot();
-      restoreSnapshot(proj);
-    } catch (err) {
-      alert(`匯入失敗：${err.message}`);
-    } finally {
-      jsonFileInput.value = "";
-    }
-  };
-  reader.readAsText(file);
-});
-
-// 錄影開關
-btnRecordVideo.addEventListener("click", () => {
-  const recording = mediaStudio.toggleRecording(() => {
-    btnRecordVideo.classList.remove("is-recording");
-    recordLabel.textContent = "錄影";
-  });
-  btnRecordVideo.classList.toggle("is-recording", recording);
-  recordLabel.textContent = recording ? "停止錄影" : "錄影";
-});
-
-// 典藏拍照與文字落款攝影棚 Modal
-const exportModal = document.getElementById("exportModal");
-const studioExportCanvas = document.getElementById("studioExportCanvas");
-const exportSource = document.getElementById("exportSource");
-const exportRatio = document.getElementById("exportRatio");
-const customSizeRow = document.getElementById("customSizeRow");
-const customWidth = document.getElementById("customWidth");
-const customHeight = document.getElementById("customHeight");
-const exportZoom = document.getElementById("exportZoom");
-const exportPanX = document.getElementById("exportPanX");
-const exportPanY = document.getElementById("exportPanY");
-const exportText = document.getElementById("exportText");
-const exportFont = document.getElementById("exportFont");
-const exportTextDir = document.getElementById("exportTextDir");
-const exportFontSize = document.getElementById("exportFontSize");
-const exportTextColor = document.getElementById("exportTextColor");
-const exportSealText = document.getElementById("exportSealText");
-const exportSealStyle = document.getElementById("exportSealStyle");
-
-function getStudioOptions() {
+let activeTool = 'select';
+let selectedId = null;
+let nextToolId = 1;
+let busy = false;
+let liftEarly = false;
+const meshMap = new Map();
+
+// 預熱雜訊場
+setTimeout(() => warmup(), 100);
+
+// ---------- 歷史快照 ----------
+function makeSnap(label) {
   return {
-    source: exportSource.value,
-    zoom: parseInt(exportZoom.value, 10),
-    panX: parseInt(exportPanX.value, 10),
-    panY: parseInt(exportPanY.value, 10),
-    text: exportText.value,
-    font: exportFont.value,
-    dir: exportTextDir.value,
-    fontSize: parseInt(exportFontSize.value, 10),
-    textColor: exportTextColor.value,
-    sealText: exportSealText.value,
-    sealStyle: exportSealStyle.value,
+    label,
+    cloth: state.cloth,
+    fold: { ...state.fold },
+    tools: state.tools.map(t => ({ ...t })),
+    dips: state.dips.map(d => ({ ...d })),
+    D: state.D,
   };
 }
 
-function updateStudioPreview() {
-  if (exportModal.classList.contains("is-hidden")) return;
-  const { w, h } = mediaStudio.getTargetDimensions(
-    exportRatio.value,
-    customWidth.value,
-    customHeight.value
-  );
-  // 預覽畫布最長邊控制在 640px 保持流暢
-  const maxPreview = 640;
-  const ratio = Math.min(maxPreview / w, maxPreview / h, 1);
-  mediaStudio.renderComposition(
-    studioExportCanvas,
-    getStudioOptions(),
-    Math.round(w * ratio),
-    Math.round(h * ratio)
-  );
+function pushHistory(label) {
+  history.push(makeSnap(label));
+  syncHistoryButtons();
 }
 
-btnOpenStudio.addEventListener("click", () => {
-  exportModal.classList.remove("is-hidden");
-  updateStudioPreview();
+function applySnap(snap) {
+  state.cloth = snap.cloth;
+  state.fold = { ...snap.fold };
+  state.tools = snap.tools.map(t => ({ ...t }));
+  state.dips = snap.dips.map(d => ({ ...d }));
+  state.D = snap.D;
+  if (selectedId && !state.tools.some(t => t.id === selectedId)) selectedId = null;
+  cloth.setCloth(state.cloth);
+  cloth.setFold(state.fold, 500);
+  cloth.setDye(state.D);
+  rebuildTools();
+  syncUI();
+}
+
+function syncHistoryButtons() {
+  $('btn-undo').disabled = busy || !history.canUndo();
+  $('btn-redo').disabled = busy || !history.canRedo();
+}
+
+// ---------- 工具 3D 模型同步 ----------
+function rebuildTools() {
+  for (const [, g] of meshMap) { toolsGroup.remove(g); disposeGroup(g); }
+  meshMap.clear();
+  for (const t of state.tools) {
+    const g = buildToolMesh(t);
+    g.userData.toolId = t.id;
+    toolsGroup.add(g);
+    meshMap.set(t.id, g);
+  }
+  layoutTools();
+  updateSelectionRing();
+}
+
+function updateToolMesh(t) {
+  const old = meshMap.get(t.id);
+  if (old) { toolsGroup.remove(old); disposeGroup(old); }
+  const g = buildToolMesh(t);
+  g.userData.toolId = t.id;
+  toolsGroup.add(g);
+  meshMap.set(t.id, g);
+  layoutTool(t, g);
+  updateSelectionRing();
+}
+
+function layoutTool(t, g) {
+  const y = cloth.heightAt(t.x, t.z);
+  g.position.set(t.x, y, t.z);
+  g.rotation.y = t.rot;
+}
+
+function layoutTools() {
+  for (const t of state.tools) {
+    const g = meshMap.get(t.id);
+    if (g) layoutTool(t, g);
+  }
+}
+
+cloth.onSettled = () => {
+  if (!cloth.preview && cloth.poseT === 0) layoutTools();
+};
+
+function updateSelectionRing() {
+  for (const [id, g] of meshMap) {
+    const sel = g.getObjectByName('sel');
+    if (sel) sel.visible = id === selectedId;
+  }
+  syncPropPanel();
+}
+
+function selectTool(id) {
+  selectedId = id;
+  updateSelectionRing();
+}
+
+function setActiveTool(mode) {
+  activeTool = mode;
+  document.querySelectorAll('#tool-group .tool-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === mode));
+  document.body.classList.toggle('placing', mode !== 'select');
+  if (mode === 'select') {
+    $('hint-text').textContent = '拖曳旋轉視角，滾輪縮放；點擊工具可選取移動。';
+  } else {
+    $('hint-text').textContent = `點擊布面放置「${TOOL_DEFS[mode].name}」（按 Esc 返回選取）。`;
+  }
+}
+
+// ---------- 生成工具列 ----------
+const toolGrid = $('tool-group');
+for (const [key, def] of Object.entries(TOOL_DEFS)) {
+  const btn = document.createElement('button');
+  btn.className = 'tool-btn';
+  btn.dataset.tool = key;
+  btn.dataset.lock = '';
+  btn.innerHTML = `<i class="${def.icon}"></i><span>${def.name}</span>`;
+  toolGrid.appendChild(btn);
+}
+
+// ---------- 射線偵測與 3D 互動 ----------
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const hitPt = new THREE.Vector3();
+
+function updateNDC(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(ndc, camera);
+}
+
+function pickToolFromRay() {
+  const list = [...meshMap.values()];
+  if (!list.length) return null;
+  const hits = raycaster.intersectObjects(list, true);
+  if (!hits.length) return null;
+  let obj = hits[0].object;
+  while (obj && !obj.userData.toolId) obj = obj.parent;
+  return obj ? obj.userData.toolId : null;
+}
+
+let pointerOp = null;
+
+canvas.addEventListener('pointerdown', e => {
+  if (busy || e.button !== 0 || cloth.preview) return;
+  updateNDC(e);
+
+  // 放置新工具模式
+  if (activeTool !== 'select') {
+    const hits = raycaster.intersectObject(cloth.mesh, false);
+    if (!hits.length) return;
+    const local = cloth.group.worldToLocal(hits[0].point.clone());
+    const t = {
+      id: nextToolId++,
+      type: activeTool,
+      x: local.x,
+      z: local.z,
+      rot: 0,
+      size: +$('sl-defsize').value,
+      tight: +$('sl-deftight').value / 100,
+    };
+    state.tools.push(t);
+    updateToolMesh(t);
+    selectTool(t.id);
+    audio.sfx('place');
+    pushHistory(`放置 ${TOOL_DEFS[t.type].name}`);
+    return;
+  }
+
+  // 選取或拖曳既有工具
+  const tid = pickToolFromRay();
+  if (tid) {
+    selectTool(tid);
+    const t = state.tools.find(x => x.id === tid);
+    const g = meshMap.get(tid);
+    if (t && g) {
+      dragPlane.constant = -(cloth.group.position.y + g.position.y);
+      if (raycaster.ray.intersectPlane(dragPlane, hitPt)) {
+        const local = cloth.group.worldToLocal(hitPt.clone());
+        pointerOp = { id: tid, offX: t.x - local.x, offZ: t.z - local.z, moved: false };
+        controls.enabled = false;
+        document.body.classList.add('dragging');
+        canvas.setPointerCapture(e.pointerId);
+      }
+    }
+  } else {
+    selectTool(null);
+  }
 });
 
-document.getElementById("btnCloseExportModal").addEventListener("click", () => {
-  exportModal.classList.add("is-hidden");
+canvas.addEventListener('pointermove', e => {
+  if (!pointerOp) return;
+  updateNDC(e);
+  if (raycaster.ray.intersectPlane(dragPlane, hitPt)) {
+    const local = cloth.group.worldToLocal(hitPt.clone());
+    const t = state.tools.find(x => x.id === pointerOp.id);
+    if (t) {
+      t.x = Math.min(2.2, Math.max(-2.2, local.x + pointerOp.offX));
+      t.z = Math.min(2.2, Math.max(-2.2, local.z + pointerOp.offZ));
+      const g = meshMap.get(t.id);
+      if (g) layoutTool(t, g);
+      pointerOp.moved = true;
+    }
+  }
 });
 
-exportRatio.addEventListener("change", () => {
-  customSizeRow.classList.toggle("is-hidden", exportRatio.value !== "custom");
-  updateStudioPreview();
+const endPointerOp = () => {
+  if (!pointerOp) return;
+  if (pointerOp.moved) {
+    audio.sfx('place');
+    pushHistory('移動工具');
+  }
+  pointerOp = null;
+  controls.enabled = true;
+  document.body.classList.remove('dragging');
+};
+canvas.addEventListener('pointerup', endPointerOp);
+canvas.addEventListener('pointercancel', endPointerOp);
+
+// ---------- 藍染工藝流程 ----------
+function setBusy(v) {
+  busy = v;
+  document.body.classList.toggle('busy', v);
+  syncHistoryButtons();
+}
+
+function showProcess(text, ox = false) {
+  const el = $('process');
+  el.hidden = false;
+  el.classList.toggle('ox', ox);
+  $('process-text').textContent = text;
+  $('process-fill').style.width = '0%';
+}
+
+function setProcessProgress(p) {
+  $('process-fill').style.width = `${Math.min(100, Math.max(0, p * 100))}%`;
+}
+
+function hideProcess() {
+  $('process').hidden = true;
+}
+
+async function tween(dur, fn, shouldStop) {
+  const start = performance.now();
+  while (true) {
+    const now = performance.now();
+    const t = Math.min(1, (now - start) / dur);
+    fn(t);
+    if (t >= 1 || (shouldStop && shouldStop())) break;
+    await new Promise(r => requestAnimationFrame(r));
+  }
+}
+
+async function runDipProcess() {
+  if (busy) return;
+  if (cloth.preview) {
+    cloth.setPreview(false, 350);
+    $('btn-preview').classList.remove('active');
+    await sleep(360);
+  }
+  setBusy(true);
+  selectTool(null);
+  liftEarly = false;
+  $('btn-lift').disabled = false;
+
+  const soakMin = +$('sl-soak').value;
+  const conc = +$('sl-conc').value / 100;
+  const F = computeDip(state, { soak: soakMin, conc });
+  const rFoot = cloth.footprintRadius();
+  const fitScale = rFoot > 1.5 ? Math.min(1, 1.45 / rFoot) : 1;
+
+  // 1. 提起並移至染缸上方
+  showProcess('提起布料，準備入缸…');
+  await tween(900, t => {
+    const e = ease(t);
+    cloth.group.position.lerpVectors(CLOTH_HOME, new THREE.Vector3(VAT_POS.x, VAT.rim + 1.3, VAT_POS.z), e);
+    cloth.group.position.y += Math.sin(Math.PI * e) * 0.9;
+    cloth.group.scale.setScalar(1 - (1 - fitScale) * e);
+    setProcessProgress(t);
+  });
+
+  // 2. 浸入染缸
+  showProcess(`浸染中（${soakMin} 分鐘 · 濃度 ${Math.round(conc * 100)}%）`);
+  audio.sfx('splash');
+  vat.addDrop(VAT_POS.x, VAT_POS.z, 1.3);
+  cloth.setDye(state.D, F);
+  cloth.uniforms.uOx.value = 0;
+
+  await tween(650, t => {
+    const e = ease(t);
+    cloth.group.position.y = (VAT.rim + 1.3) - e * 1.45;
+    cloth.uniforms.uWet.value = e;
+  });
+
+  const soakMs = Math.max(1800, soakMin * 900);
+  let lastRipple = 0;
+  await tween(soakMs, t => {
+    cloth.group.position.y = (VAT.rim - 0.15) + Math.sin(t * Math.PI * 4) * 0.08;
+    cloth.group.rotation.y = Math.sin(t * Math.PI * 2) * 0.25;
+    setProcessProgress(t);
+    const now = performance.now();
+    if (now - lastRipple > 750) {
+      lastRipple = now;
+      vat.addDrop(VAT_POS.x + (Math.random() - 0.5) * 0.6, VAT_POS.z + (Math.random() - 0.5) * 0.6, 0.55);
+    }
+  }, () => liftEarly);
+
+  $('btn-lift').disabled = true;
+
+  // 3. 拉出並滴水
+  showProcess('取出布料，瀝乾染液…');
+  audio.sfx('splashOut');
+  vat.addDrop(VAT_POS.x, VAT_POS.z, 1.1);
+  const dripTmp = new THREE.Vector3();
+  let lastDrip = 0;
+  await tween(900, t => {
+    const e = ease(t);
+    cloth.group.position.y = (VAT.rim - 0.15) + e * 1.65;
+    cloth.group.rotation.y *= (1 - e);
+    cloth.poseT = e * 0.65;
+    cloth.poseMix = 1;
+    const now = performance.now();
+    if (now - lastDrip > 95) {
+      lastDrip = now;
+      drips.spawn(cloth.randomDripPoint(dripTmp));
+    }
+    setProcessProgress(t * 0.5);
+  });
+
+  // 4. 空氣氧化：黃綠 → 淺藍 → 深靛藍
+  showProcess('接觸空氣氧化中（黃綠 → 淺藍 → 深靛藍）', true);
+  await tween(3400, t => {
+    const e = ease(t);
+    cloth.uniforms.uOx.value = e;
+    cloth.uniforms.uWet.value = 1 - e * 0.65;
+    setProcessProgress(t);
+    const now = performance.now();
+    if (t < 0.7 && now - lastDrip > 160) {
+      lastDrip = now;
+      drips.spawn(cloth.randomDripPoint(dripTmp));
+      if (Math.random() < 0.35) audio.sfx('drip');
+    }
+  });
+
+  // 併入累積染料深度
+  const nextD = new Float32Array(state.D.length);
+  for (let i = 0; i < nextD.length; i++) nextD[i] = Math.min(4, state.D[i] + F[i]);
+  state.D = nextD;
+  cloth.setDye(state.D);
+  cloth.uniforms.uOx.value = 1;
+
+  // 5. 放回工作桌
+  showProcess('放回工作桌…');
+  await tween(950, t => {
+    const e = ease(t);
+    cloth.group.position.lerpVectors(new THREE.Vector3(VAT_POS.x, VAT.rim + 1.5, VAT_POS.z), CLOTH_HOME, e);
+    cloth.group.position.y += Math.sin(Math.PI * e) * 0.8;
+    cloth.group.scale.setScalar(fitScale + (1 - fitScale) * e);
+    cloth.poseT = (1 - e) * 0.65;
+    cloth.uniforms.uWet.value = 0.35 * (1 - e);
+    setProcessProgress(t);
+  });
+
+  cloth.group.position.copy(CLOTH_HOME);
+  cloth.group.rotation.set(0, 0, 0);
+  cloth.group.scale.setScalar(1);
+  cloth.poseT = 0;
+  cloth.uniforms.uWet.value = 0;
+  cloth.dirty = true;
+
+  state.dips.push({
+    soak: soakMin,
+    conc: Math.round(conc * 100),
+    fold: FOLD_TYPES[state.fold.type]?.name || '攤平',
+    tools: state.tools.length,
+    early: liftEarly,
+  });
+
+  hideProcess();
+  audio.sfx('chime');
+  syncUI();
+  pushHistory(`第 ${state.dips.length} 次浸染`);
+  toast(`第 ${state.dips.length} 次浸染完成，目前色深：${depthName(averageDepth(state.D))}`);
+  setBusy(false);
+}
+
+// ---------- UI 同步 ----------
+function syncFoldSliders() {
+  const f = state.fold;
+  $('sl-count').value = f.count; $('out-count').textContent = f.count;
+  $('sl-count2').value = f.count2; $('out-count2').textContent = f.count2;
+  $('sl-angle').value = f.angle; $('out-angle').textContent = `${f.angle}°`;
+  $('sl-seed').value = f.seed; $('out-seed').textContent = f.seed;
+  $('sl-press').value = f.press; $('out-press').textContent = `${f.press}%`;
+  const lbl = FOLD_TYPES[f.type]?.countLabel;
+  if (lbl) $('lbl-count').textContent = lbl;
+  document.querySelectorAll('#panel-left .slider-row[data-for]').forEach(row => {
+    const types = row.dataset.for.split(' ');
+    row.hidden = !types.includes(f.type);
+  });
+}
+
+function syncPropPanel() {
+  const sec = $('sec-props');
+  const t = selectedId ? state.tools.find(x => x.id === selectedId) : null;
+  if (!t) { sec.hidden = true; return; }
+  sec.hidden = false;
+  $('prop-name').textContent = TOOL_DEFS[t.type].name;
+  const deg = Math.round((t.rot * 180 / Math.PI) % 360);
+  $('sl-rot').value = deg; $('out-rot').textContent = `${deg}°`;
+  $('sl-size').value = t.size; $('out-size').textContent = t.size.toFixed(2);
+  const tight = Math.round(t.tight * 100);
+  $('sl-tight').value = tight; $('out-tight').textContent = `${tight}%`;
+}
+
+function syncUI() {
+  document.querySelectorAll('#cloth-group .chip').forEach(b => b.classList.toggle('active', b.dataset.cloth === state.cloth));
+  document.querySelectorAll('#fold-group .fold-btn').forEach(b => b.classList.toggle('active', b.dataset.fold === state.fold.type));
+  syncFoldSliders();
+  syncPropPanel();
+  syncHistoryButtons();
+
+  const avg = averageDepth(state.D);
+  const cObj = CLOTHS[state.cloth] || CLOTHS.cotton;
+  $('dip-swatch').style.background = dyeToCss(avg, cObj.color);
+  $('dip-count').textContent = state.dips.length;
+  $('depth-name').textContent = depthName(avg);
+
+  const log = $('dip-log');
+  log.innerHTML = '';
+  state.dips.forEach((d, idx) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<b>#${idx + 1}</b><span>${d.fold} · ${d.soak}分 · ${d.conc}% · ${d.tools}具${d.early ? '（提早取出）' : ''}</span>`;
+    log.appendChild(li);
+  });
+}
+
+// ---------- 綁定面板事件 ----------
+document.querySelectorAll('#cloth-group .chip').forEach(b => b.addEventListener('click', () => {
+  if (busy || b.dataset.cloth === state.cloth) return;
+  state.cloth = b.dataset.cloth;
+  cloth.setCloth(state.cloth);
+  syncUI();
+  pushHistory(`切換布料：${CLOTHS[state.cloth].name}`);
+}));
+
+document.querySelectorAll('#fold-group .fold-btn').forEach(b => b.addEventListener('click', () => {
+  if (busy) return;
+  const type = b.dataset.fold;
+  if (type === state.fold.type) return;
+  state.fold.type = type;
+  cloth.setFold(state.fold, 850);
+  syncUI();
+  pushHistory(`摺法：${FOLD_TYPES[type].name}`);
+}));
+
+function bindFoldSlider(id, key, fmt) {
+  const sl = $(id);
+  sl.addEventListener('input', () => {
+    state.fold[key] = +sl.value;
+    syncFoldSliders();
+    cloth.setFold(state.fold, 180);
+  });
+  sl.addEventListener('change', () => pushHistory(`調整${fmt}`));
+}
+bindFoldSlider('sl-count', 'count', '摺數');
+bindFoldSlider('sl-count2', 'count2', '第二向摺數');
+bindFoldSlider('sl-angle', 'angle', '摺線角度');
+bindFoldSlider('sl-seed', 'seed', '揉捏形態');
+bindFoldSlider('sl-press', 'press', '壓緊程度');
+
+$('sl-defsize').addEventListener('input', e => { $('out-defsize').textContent = (+e.target.value).toFixed(2); });
+$('sl-deftight').addEventListener('input', e => { $('out-deftight').textContent = `${e.target.value}%`; });
+
+toolGrid.addEventListener('click', e => {
+  const btn = e.target.closest('.tool-btn');
+  if (!btn || busy) return;
+  setActiveTool(btn.dataset.tool);
 });
 
-[
-  exportSource,
-  customWidth,
-  customHeight,
-  exportZoom,
-  exportPanX,
-  exportPanY,
-  exportText,
-  exportFont,
-  exportTextDir,
-  exportFontSize,
-  exportTextColor,
-  exportSealText,
-  exportSealStyle,
-].forEach((el) => el.addEventListener("input", updateStudioPreview));
+// 選取工具屬性
+$('sl-rot').addEventListener('input', e => {
+  const t = state.tools.find(x => x.id === selectedId);
+  if (!t) return;
+  t.rot = (+e.target.value) * Math.PI / 180;
+  $('out-rot').textContent = `${e.target.value}°`;
+  const g = meshMap.get(t.id);
+  if (g) layoutTool(t, g);
+});
+$('sl-rot').addEventListener('change', () => pushHistory('旋轉工具'));
 
-document.getElementById("btnDownloadStudioPhoto").addEventListener("click", () => {
-  const { w, h } = mediaStudio.getTargetDimensions(
-    exportRatio.value,
-    customWidth.value,
-    customHeight.value
-  );
-  const fullCanvas = document.createElement("canvas");
-  mediaStudio.renderComposition(fullCanvas, getStudioOptions(), w, h);
-  const a = document.createElement("a");
-  a.download = `indigo-dye-photo-${w}x${h}.png`;
-  a.href = fullCanvas.toDataURL("image/png");
+$('sl-size').addEventListener('input', e => {
+  const t = state.tools.find(x => x.id === selectedId);
+  if (!t) return;
+  t.size = +e.target.value;
+  $('out-size').textContent = t.size.toFixed(2);
+  updateToolMesh(t);
+});
+$('sl-size').addEventListener('change', () => pushHistory('調整工具尺寸'));
+
+$('sl-tight').addEventListener('input', e => {
+  const t = state.tools.find(x => x.id === selectedId);
+  if (!t) return;
+  t.tight = +e.target.value / 100;
+  $('out-tight').textContent = `${e.target.value}%`;
+});
+$('sl-tight').addEventListener('change', () => pushHistory('調整綁夾鬆緊'));
+
+function rotateSelected(deg) {
+  const t = state.tools.find(x => x.id === selectedId);
+  if (!t || busy) return;
+  t.rot += deg * Math.PI / 180;
+  const g = meshMap.get(t.id);
+  if (g) layoutTool(t, g);
+  syncPropPanel();
+  pushHistory('旋轉工具');
+}
+
+function deleteSelected() {
+  if (!selectedId || busy) return;
+  const idx = state.tools.findIndex(x => x.id === selectedId);
+  if (idx < 0) return;
+  const [removed] = state.tools.splice(idx, 1);
+  const g = meshMap.get(removed.id);
+  if (g) { toolsGroup.remove(g); disposeGroup(g); meshMap.delete(removed.id); }
+  selectTool(null);
+  audio.sfx('pop');
+  pushHistory(`移除 ${TOOL_DEFS[removed.type].name}`);
+}
+
+$('btn-rot-l').addEventListener('click', () => rotateSelected(-15));
+$('btn-rot-r').addEventListener('click', () => rotateSelected(15));
+$('btn-del').addEventListener('click', deleteSelected);
+
+// 染缸與拆解
+$('sl-soak').addEventListener('input', e => { $('out-soak').textContent = `${e.target.value} 分`; });
+$('sl-conc').addEventListener('input', e => { $('out-conc').textContent = `${e.target.value}%`; });
+$('btn-dip').addEventListener('click', runDipProcess);
+$('btn-lift').addEventListener('click', () => { liftEarly = true; $('btn-lift').disabled = true; });
+
+$('btn-untie').addEventListener('click', () => {
+  if (busy) return;
+  if (!state.tools.length && state.fold.type === 'none') {
+    toast('布料已經攤平且無綁夾');
+    return;
+  }
+  state.tools = [];
+  state.fold = defaultFold();
+  selectTool(null);
+  rebuildTools();
+  cloth.setPreview(false, 1);
+  $('btn-preview').classList.remove('active');
+  cloth.setFold(state.fold, 950);
+  audio.sfx('pop');
+  syncUI();
+  pushHistory('拆解攤平');
+  toast('已拆除所有綁夾並攤平布料');
+});
+
+$('btn-reset').addEventListener('click', () => {
+  if (busy) return;
+  state.fold = defaultFold();
+  state.tools = [];
+  state.dips = [];
+  state.D = new Float32Array(RES * RES);
+  selectTool(null);
+  rebuildTools();
+  cloth.setPreview(false, 1);
+  $('btn-preview').classList.remove('active');
+  cloth.setFold(state.fold, 700);
+  cloth.setDye(state.D);
+  syncUI();
+  pushHistory('換一塊新布');
+  toast('已換上全新素布');
+});
+
+// ---------- 頂部工具列 ----------
+$('btn-undo').addEventListener('click', () => {
+  if (busy) return;
+  const res = history.undo();
+  if (res) { applySnap(res.snap); toast(`復原：${res.label}`); }
+});
+
+$('btn-redo').addEventListener('click', () => {
+  if (busy) return;
+  const res = history.redo();
+  if (res) { applySnap(res.snap); toast(`重做：${res.label}`); }
+});
+
+$('btn-preview').addEventListener('click', () => {
+  if (busy) return;
+  const next = !cloth.preview;
+  cloth.setPreview(next, 750);
+  $('btn-preview').classList.toggle('active', next);
+  toolsGroup.visible = !next;
+  toast(next ? '展開檢視花紋中（再次點擊恢復）' : '已恢復原本摺疊狀態');
+});
+
+$('btn-capture').addEventListener('click', () => {
+  if (capture.active) {
+    capture.close();
+    $('btn-capture').classList.remove('active');
+  } else {
+    capture.open();
+    $('btn-capture').classList.add('active');
+  }
+});
+
+// 專案匯出／匯入
+$('btn-export').addEventListener('click', () => {
+  const data = serialize(state);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `indigo-dye-${stamp()}.json`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('已匯出專案 JSON');
 });
 
-// 初始渲染
-refreshPattern(true);
-updateHistoryButtons();
+$('btn-import').addEventListener('click', () => $('file-import').click());
+$('file-import').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const obj = JSON.parse(await file.text());
+    const loaded = deserialize(obj, Object.keys(TOOL_DEFS));
+    state.cloth = loaded.cloth;
+    state.fold = { ...defaultFold(), ...loaded.fold };
+    state.tools = loaded.tools;
+    nextToolId = state.tools.reduce((m, t) => Math.max(m, t.id), 0) + 1;
+    state.dips = loaded.dips;
+    state.D = loaded.D;
+    selectTool(null);
+    cloth.setCloth(state.cloth);
+    cloth.setFold(state.fold, 600);
+    cloth.setDye(state.D);
+    rebuildTools();
+    syncUI();
+    history.reset(makeSnap('匯入專案'));
+    syncHistoryButtons();
+    toast('已還原藍染專案');
+  } catch (err) {
+    toast('匯入失敗：' + err.message);
+  }
+});
+
+// 說明視窗
+$('btn-help').addEventListener('click', () => { $('help-modal').hidden = false; });
+$('help-modal').querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { $('help-modal').hidden = true; }));
+$('help-modal').addEventListener('pointerdown', e => { if (e.target === $('help-modal')) $('help-modal').hidden = true; });
+
+// ---------- 音樂播放器 ----------
+const playerEl = $('player');
+function syncPlayer() {
+  playerEl.classList.toggle('playing', audio.playing);
+  $('mp-track').textContent = TRACKS[audio.idx].name;
+  $('mp-play').querySelector('i').className = audio.playing ? 'fa-solid fa-pause' : 'fa-solid fa-play';
+  const v = +$('mp-vol').value;
+  $('mp-vol-icon').className = v === 0 ? 'fa-solid fa-volume-xmark mp-vol-icon' : v < 50 ? 'fa-solid fa-volume-low mp-vol-icon' : 'fa-solid fa-volume-high mp-vol-icon';
+}
+
+$('mp-mini').addEventListener('click', () => {
+  if (window.innerWidth <= 820) playerEl.classList.toggle('expanded');
+  else { audio.toggle(); syncPlayer(); }
+});
+$('mp-play').addEventListener('click', () => { audio.toggle(); syncPlayer(); });
+$('mp-prev').addEventListener('click', () => { audio.prev(); syncPlayer(); });
+$('mp-next').addEventListener('click', () => { audio.next(); syncPlayer(); });
+$('mp-vol').addEventListener('input', e => { audio.setVolume(+e.target.value / 100); syncPlayer(); });
+
+// ---------- 手機面板切換 ----------
+document.querySelectorAll('#mobile-dock button').forEach(btn => btn.addEventListener('click', () => {
+  const target = $(btn.dataset.target);
+  const willOpen = !target.classList.contains('open');
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+  document.querySelectorAll('#mobile-dock button').forEach(b => b.classList.remove('active'));
+  if (willOpen) {
+    target.classList.add('open');
+    btn.classList.add('active');
+  }
+}));
+
+// ---------- 鍵盤快捷鍵 ----------
+window.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+  if (!$('editor-modal').hidden || !$('help-modal').hidden) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) $('btn-redo').click();
+    else $('btn-undo').click();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    $('btn-redo').click();
+  } else if (e.key === 'Escape') {
+    setActiveTool('select');
+    selectTool(null);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    deleteSelected();
+  } else if (e.key.toLowerCase() === 'q') {
+    rotateSelected(-15);
+  } else if (e.key.toLowerCase() === 'e') {
+    rotateSelected(15);
+  }
+});
+
+// ---------- 視窗縮放與主迴圈 ----------
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 初始快照與載入完成
+syncUI();
+syncPlayer();
+history.reset(makeSnap('初始素布'));
+syncHistoryButtons();
+
+const clock = new THREE.Clock();
+let firstFrame = true;
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  const elapsed = clock.elapsedTime;
+  controls.update();
+  cloth.update(dt);
+  vat.update(elapsed);
+  drips.update(dt, p => vat.addDrop(p.x, p.z, 0.28));
+  renderer.render(scene, camera);
+  capture.afterRender();
+  if (firstFrame) {
+    firstFrame = false;
+    const ld = $('loading');
+    ld.classList.add('done');
+    setTimeout(() => ld.remove(), 900);
+  }
+}
+animate();
