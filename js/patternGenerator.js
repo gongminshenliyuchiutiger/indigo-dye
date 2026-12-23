@@ -284,7 +284,18 @@ function evaluateDIYCraft(u, v, params) {
  */
 function evaluateTechnique(u, v, params) {
   if (params.mode === "diy") {
-    return evaluateDIYCraft(u, v, params);
+    const passes = params.vatPasses || [];
+    if (passes.length === 0) {
+      return evaluateDIYCraft(u, v, params);
+    }
+    // 多回合真實套染疊加：每一輪入缸依該輪的摺疊與綁紮工具累積染料
+    let accumulated = 0;
+    const stepWeight = 1 / Math.max(1.5, passes.length * 0.72);
+    for (const pass of passes) {
+      const passDye = evaluateDIYCraft(u, v, pass);
+      accumulated = clamp01(accumulated + passDye * stepWeight * (1 - accumulated * 0.35));
+    }
+    return accumulated;
   }
   const { technique, resist, bleed, density, seed } = params;
   // 綁紮緊度影響防染留白比例；毛細滲透影響邊界羽化寬度

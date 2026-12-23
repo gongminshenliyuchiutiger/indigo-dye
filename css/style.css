@@ -30,7 +30,8 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
+  height: auto;
   background-color: var(--bg-washi);
   color: var(--ink-primary);
   font-family: var(--font-serif);
@@ -219,16 +220,16 @@ button {
 .studio-layout {
   position: relative;
   z-index: 10;
-  flex: 1;
+  flex: 1 0 auto;
   display: grid;
-  grid-template-columns: 1fr 390px;
-  min-height: 0;
+  grid-template-columns: 1fr 410px;
+  min-height: calc(100vh - 155px);
 }
 
 /* 3D 互動舞台 */
 .stage-section {
   position: relative;
-  min-height: 540px;
+  min-height: 580px;
   background: radial-gradient(circle at 50% 42%, #f4f1ea 0%, #e4dfd3 100%);
   overflow: hidden;
 }
@@ -896,6 +897,230 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
   100% {
     filter: drop-shadow(0 0 8px #ff2a85) drop-shadow(0 0 18px #00e5ff);
+  }
+}
+
+/* ==========================================================================
+   新增進階控制元件、染缸流程、音樂與錄影狀態、拍照落款攝影棚 Modal
+   ========================================================================== */
+.action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.btn-ghost:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-ghost.is-playing {
+  background: rgba(35, 66, 107, 0.12);
+  border-color: var(--indigo-main);
+  color: var(--indigo-deep);
+}
+
+.btn-ghost.is-recording {
+  background: rgba(198, 40, 40, 0.12);
+  border-color: #c62828;
+  color: #b71c1c;
+  animation: pulse-rec 1.2s infinite ease-in-out;
+}
+
+@keyframes pulse-rec {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.3); }
+  50% { box-shadow: 0 0 0 6px rgba(198, 40, 40, 0); }
+}
+
+.tool-grid-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.selected-tool-bar {
+  width: 100%;
+  max-width: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.36rem 0.6rem;
+  border-radius: 8px;
+  background: rgba(35, 66, 107, 0.08);
+  border: 1px solid rgba(35, 66, 107, 0.22);
+  font-size: 0.76rem;
+  color: var(--indigo-deep);
+}
+
+.btn-danger {
+  color: #b71c1c;
+  border-color: rgba(183, 28, 28, 0.25);
+}
+
+.btn-danger:hover {
+  background: #b71c1c;
+  color: #fff;
+  border-color: #b71c1c;
+}
+
+.vat-process-box {
+  margin-top: 0.4rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  background: rgba(217, 227, 238, 0.24);
+  border: 1px solid rgba(35, 66, 107, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.vat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.vat-actions .btn-primary,
+.vat-actions .btn-ghost {
+  padding: 0.42rem 0.72rem;
+  font-size: 0.8rem;
+}
+
+/* 典藏拍照攝影棚 Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(22, 41, 68, 0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 920px;
+  max-height: 92vh;
+  background: #faf8f2;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-washi);
+  box-shadow: 0 24px 60px rgba(15, 29, 54, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--border-washi);
+  background: rgba(245, 242, 235, 0.9);
+}
+
+.modal-header h2 {
+  font-size: 1.05rem;
+  color: var(--indigo-deep);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.modal-body {
+  padding: 1.2rem;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.studio-preview-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+#studioExportCanvas {
+  width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border-washi);
+  background: #ebe6dc;
+  box-shadow: var(--shadow-soft);
+}
+
+.studio-preview-hint {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.studio-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.studio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.studio-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--indigo-deep);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.studio-field input[type="text"],
+.studio-field input[type="number"],
+.studio-field select {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-washi);
+  background: #fff;
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+}
+
+.studio-field input[type="color"] {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-washi);
+  background: #fff;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.studio-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.studio-sliders-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+@media (max-width: 760px) {
+  .modal-body {
+    grid-template-columns: 1fr;
+  }
+  .tool-grid-6 {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 

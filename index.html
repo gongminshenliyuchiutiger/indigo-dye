@@ -13,11 +13,11 @@
     referrerpolicy="no-referrer"
   />
 
-  <!-- 文青典雅襯線字體 -->
+  <!-- 文青典雅襯線與多款繁體藝術字體 -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Noto+Serif+TC:wght@300;400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Ma+Shan+Zheng&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@300;400;500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&family=Zhi+Mang+Xing&display=swap"
     rel="stylesheet"
   />
 
@@ -47,17 +47,47 @@
     </div>
 
     <div class="header-actions">
+      <div class="action-group">
+        <button type="button" id="btnUndo" class="btn-ghost" title="復原上一步 (Ctrl+Z)" disabled>
+          <i class="fa-solid fa-rotate-left"></i>
+        </button>
+        <button type="button" id="btnRedo" class="btn-ghost" title="重作下一步 (Ctrl+Y)" disabled>
+          <i class="fa-solid fa-rotate-right"></i>
+        </button>
+      </div>
+
+      <button type="button" id="btnMusicToggle" class="btn-ghost" title="療癒音景播放 / 切換">
+        <i class="fa-solid fa-music"></i>
+        <span id="musicLabel">療癒音樂</span>
+      </button>
+
+      <div class="action-group">
+        <button type="button" id="btnImportJson" class="btn-ghost" title="匯入 JSON 藍染專案">
+          <i class="fa-solid fa-file-import"></i>
+          <span>匯入</span>
+        </button>
+        <button type="button" id="btnExportJson" class="btn-ghost" title="匯出 JSON 藍染專案">
+          <i class="fa-solid fa-file-export"></i>
+          <span>匯出</span>
+        </button>
+        <input type="file" id="jsonFileInput" accept=".json" class="is-hidden" />
+      </div>
+
       <button type="button" id="btnToggle2D" class="btn-ghost" title="展開圖對照">
         <i class="fa-regular fa-map"></i>
-        <span>平面展開圖</span>
+        <span>展開圖</span>
       </button>
       <button type="button" id="btnResetCamera" class="btn-ghost" title="重設 3D 視角">
         <i class="fa-solid fa-compass"></i>
         <span>重設視角</span>
       </button>
-      <button type="button" id="btnDownload" class="btn-primary" title="下載高解析花紋圖檔">
-        <i class="fa-solid fa-download"></i>
-        <span>典藏花紋</span>
+      <button type="button" id="btnRecordVideo" class="btn-ghost" title="錄製 3D 藍染動態影片">
+        <i class="fa-solid fa-video"></i>
+        <span id="recordLabel">錄影</span>
+      </button>
+      <button type="button" id="btnOpenStudio" class="btn-primary" title="自訂尺寸、文字落款與高解析拍照">
+        <i class="fa-solid fa-camera"></i>
+        <span>拍照落款</span>
       </button>
     </div>
   </header>
@@ -206,7 +236,7 @@
             </div>
           </div>
 
-          <div class="tool-grid" id="toolGrid">
+          <div class="tool-grid tool-grid-6" id="toolGrid">
             <button type="button" class="tool-btn active" data-tool="marble">
               <i class="fa-solid fa-circle-dot"></i>
               <span>彈珠</span>
@@ -223,6 +253,10 @@
               <i class="fa-solid fa-crosshairs"></i>
               <span>棉線結</span>
             </button>
+            <button type="button" class="tool-btn" data-tool="select">
+              <i class="fa-solid fa-up-down-left-right"></i>
+              <span>移動</span>
+            </button>
             <button type="button" class="tool-btn" data-tool="eraser">
               <i class="fa-solid fa-eraser"></i>
               <span>移除</span>
@@ -230,10 +264,40 @@
           </div>
 
           <div class="diy-board-wrap">
-            <canvas id="diyBoardCanvas" width="260" height="260" title="點擊或拖曳擺放防染工具"></canvas>
+            <canvas id="diyBoardCanvas" width="260" height="260" title="點擊擺放，或切換「移動」拖曳位移與旋轉"></canvas>
+            <div class="selected-tool-bar is-hidden" id="selectedToolBar">
+              <span id="selectedToolLabel"><i class="fa-solid fa-check-double"></i> 已選取工具</span>
+              <button type="button" id="btnDeleteSelected" class="btn-mini btn-danger">
+                <i class="fa-solid fa-trash-can"></i> 刪除此工具
+              </button>
+            </div>
             <p class="diy-board-tip">
-              <i class="fa-solid fa-hand-pointer"></i> 點擊畫布任意位置綁上工具（筷子可拖曳拉出方向）
+              <i class="fa-solid fa-hand-pointer"></i> 點擊綁上工具；切「移動」可點選、拖曳位移並調整角度尺寸
             </p>
+          </div>
+
+          <!-- 步驟三：真實染缸多回合流程 -->
+          <div class="vat-process-box">
+            <div class="group-header">
+              <h2><i class="fa-solid fa-fill-drip"></i> 步驟三：真實染缸流程</h2>
+              <span class="fold-badge" id="vatPassBadge">尚未入缸</span>
+            </div>
+            <div class="vat-actions">
+              <button type="button" id="btnDipIntoVat" class="btn-primary">
+                <i class="fa-solid fa-arrow-down-to-line"></i>
+                <span>投入染缸浸染</span>
+              </button>
+              <button type="button" id="btnLiftAndOxidize" class="btn-ghost">
+                <i class="fa-solid fa-wind"></i>
+                <span>取出空氣氧化</span>
+              </button>
+              <button type="button" id="btnResetVat" class="btn-mini" title="洗淨重來（清除所有染缸紀錄）">
+                <i class="fa-solid fa-rotate"></i> 洗淨重染
+              </button>
+            </div>
+            <div class="fold-history" id="vatHistoryLog">
+              提示：綁好工具後點「投入染缸浸染」→「取出空氣氧化」→ 可改綁或加夾再投入！
+            </div>
           </div>
 
           <div class="diy-sub-sliders">
@@ -351,6 +415,96 @@
       </div>
     </aside>
   </main>
+
+  <!-- 典藏拍照與文字落款攝影棚 Modal -->
+  <div class="modal-backdrop is-hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exportModalTitle"><i class="fa-solid fa-camera-retro"></i> 典藏拍照・題字與落款攝影棚</h2>
+        <button type="button" id="btnCloseExportModal" class="icon-btn" aria-label="關閉攝影棚">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="studio-preview-col">
+          <canvas id="studioExportCanvas" width="600" height="600"></canvas>
+          <p class="studio-preview-hint"><i class="fa-solid fa-crop-simple"></i> 即時成片預覽（含取景範圍、題字與朱印落款）</p>
+        </div>
+
+        <div class="studio-controls-col">
+          <div class="studio-field">
+            <label><i class="fa-solid fa-image"></i> 拍攝底圖與輸出尺寸</label>
+            <div class="studio-row-2">
+              <select id="exportSource">
+                <option value="3d">3D 立體實景拍攝</option>
+                <option value="2d">2D 純粹花紋展開圖</option>
+              </select>
+              <select id="exportRatio">
+                <option value="1080x1080">1:1 正方 (1080×1080)</option>
+                <option value="1080x1350">4:5 藝文貼文 (1080×1350)</option>
+                <option value="1080x1920">9:16 限動海報 (1080×1920)</option>
+                <option value="1920x1080">16:9 寬幅桌面 (1920×1080)</option>
+                <option value="custom">自訂寬高像素</option>
+              </select>
+            </div>
+            <div class="studio-row-2 is-hidden" id="customSizeRow" style="margin-top:0.4rem;">
+              <input type="number" id="customWidth" value="1200" min="300" max="4096" placeholder="寬度 px" />
+              <input type="number" id="customHeight" value="900" min="300" max="4096" placeholder="高度 px" />
+            </div>
+          </div>
+
+          <div class="studio-field">
+            <label><i class="fa-solid fa-magnifying-glass-plus"></i> 預覽取景範圍（縮放與位移）</label>
+            <div class="studio-sliders-3">
+              <input type="range" id="exportZoom" min="60" max="200" value="100" title="縮放比例" />
+              <input type="range" id="exportPanX" min="-50" max="50" value="0" title="水平位移" />
+              <input type="range" id="exportPanY" min="-50" max="50" value="0" title="垂直位移" />
+            </div>
+          </div>
+
+          <div class="studio-field">
+            <label><i class="fa-solid fa-pen-nib"></i> 加註文字與字體選擇</label>
+            <input type="text" id="exportText" placeholder="輸入詩句或作品題名（例：一染青藍・歲月靜好）" value="藍染｜一抹東方靛藍" />
+            <div class="studio-row-2" style="margin-top:0.4rem;">
+              <select id="exportFont">
+                <option value="'Noto Serif TC', serif">思源宋體（典雅襯線）</option>
+                <option value="'Ma Shan Zheng', cursive">馬善政楷書（毛筆書法）</option>
+                <option value="'Zhi Mang Xing', cursive">志莽行書（狂草手寫）</option>
+                <option value="'Zen Maru Gothic', sans-serif">文青圓體（溫潤手札）</option>
+                <option value="'Noto Sans TC', sans-serif">思源黑體（極簡現代）</option>
+                <option value="'Cormorant Garamond', serif">法式襯線（英文藝術）</option>
+              </select>
+              <select id="exportTextDir">
+                <option value="horizontal">橫書排版</option>
+                <option value="vertical">直書排版</option>
+              </select>
+            </div>
+            <div class="studio-row-2" style="margin-top:0.4rem;">
+              <input type="range" id="exportFontSize" min="18" max="96" value="38" title="文字大小" />
+              <input type="color" id="exportTextColor" value="#162944" title="文字顏色" />
+            </div>
+          </div>
+
+          <div class="studio-field">
+            <label><i class="fa-solid fa-stamp"></i> 傳統朱印落款</label>
+            <div class="studio-row-2">
+              <input type="text" id="exportSealText" maxlength="4" placeholder="1~4字落款（空白不蓋）" value="藍染工坊" />
+              <select id="exportSealStyle">
+                <option value="zhuwen">朱文印（紅字白底）</option>
+                <option value="baiwen">白文印（白字紅底）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-footer-actions">
+            <button type="button" id="btnDownloadStudioPhoto" class="btn-primary" style="width:100%; justify-content:center;">
+              <i class="fa-solid fa-download"></i> 下載典藏高解析照片 (PNG)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 頁尾：依規範呈現 FB 粉絲專頁 ICON 與版權聲明 -->
   <footer class="site-footer">
