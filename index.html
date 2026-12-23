@@ -112,7 +112,14 @@
           <label for="sl-deftight">綁夾鬆緊<output id="out-deftight">80%</output></label>
           <input type="range" id="sl-deftight" min="20" max="100" step="1" value="80">
         </div>
-        <p class="tiny-note"><i class="fa-solid fa-lightbulb"></i> 越緊越白，鬆綁則邊緣暈染越明顯。</p>
+        <p class="tiny-note"><i class="fa-solid fa-lightbulb"></i> 越緊越白，鬆綁則邊緣暈染越明顯；右鍵點擊工具或從下方清單可快速刪除。</p>
+        <div class="placed-box" id="placed-box" hidden>
+          <div class="placed-head">
+            <span>已放置工具（<b id="placed-count">0</b>）</span>
+            <button type="button" class="btn-link danger" id="btn-clear-tools" data-lock><i class="fa-solid fa-trash-can"></i> 清空</button>
+          </div>
+          <ul id="placed-tools" class="placed-list"></ul>
+        </div>
       </section>
     </aside>
 

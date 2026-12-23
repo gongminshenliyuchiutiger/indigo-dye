@@ -158,6 +158,33 @@ function updateSelectionRing() {
     if (sel) sel.visible = id === selectedId;
   }
   syncPropPanel();
+  renderPlacedTools();
+}
+
+function renderPlacedTools() {
+  const box = $('placed-box');
+  const ul = $('placed-tools');
+  const cnt = $('placed-count');
+  if (!box || !ul) return;
+  cnt.textContent = state.tools.length;
+  box.hidden = state.tools.length === 0;
+  ul.innerHTML = '';
+  state.tools.forEach((t, idx) => {
+    const def = TOOL_DEFS[t.type];
+    const li = document.createElement('li');
+    li.className = t.id === selectedId ? 'active' : '';
+    li.innerHTML = `<i class="${def.icon}"></i><span>#${idx + 1} ${def.name}</span><button type="button" aria-label="刪除 ${def.name}" title="刪除"><i class="fa-solid fa-trash-can"></i></button>`;
+    li.addEventListener('click', e => {
+      if (busy) return;
+      if (e.target.closest('button')) {
+        removeToolById(t.id);
+        return;
+      }
+      setActiveTool('select');
+      selectTool(t.id);
+    });
+    ul.appendChild(li);
+  });
 }
 
 function selectTool(id) {
@@ -287,6 +314,17 @@ const endPointerOp = () => {
 };
 canvas.addEventListener('pointerup', endPointerOp);
 canvas.addEventListener('pointercancel', endPointerOp);
+
+// 滑鼠右鍵點擊 3D 工具可快速刪除
+canvas.addEventListener('contextmenu', e => {
+  if (busy || cloth.preview) return;
+  updateNDC(e);
+  const tid = pickToolFromRay();
+  if (tid) {
+    e.preventDefault();
+    removeToolById(tid);
+  }
+});
 
 // ---------- 藍染工藝流程 ----------
 function setBusy(v) {
@@ -587,21 +625,36 @@ function rotateSelected(deg) {
   pushHistory('旋轉工具');
 }
 
-function deleteSelected() {
-  if (!selectedId || busy) return;
-  const idx = state.tools.findIndex(x => x.id === selectedId);
+function removeToolById(id) {
+  if (!id || busy) return;
+  const idx = state.tools.findIndex(x => x.id === id);
   if (idx < 0) return;
   const [removed] = state.tools.splice(idx, 1);
   const g = meshMap.get(removed.id);
   if (g) { toolsGroup.remove(g); disposeGroup(g); meshMap.delete(removed.id); }
-  selectTool(null);
+  if (selectedId === id) selectedId = null;
+  updateSelectionRing();
   audio.sfx('pop');
   pushHistory(`移除 ${TOOL_DEFS[removed.type].name}`);
+  toast(`已刪除 ${TOOL_DEFS[removed.type].name}`);
+}
+
+function deleteSelected() {
+  removeToolById(selectedId);
 }
 
 $('btn-rot-l').addEventListener('click', () => rotateSelected(-15));
 $('btn-rot-r').addEventListener('click', () => rotateSelected(15));
 $('btn-del').addEventListener('click', deleteSelected);
+$('btn-clear-tools').addEventListener('click', () => {
+  if (busy || !state.tools.length) return;
+  state.tools = [];
+  selectTool(null);
+  rebuildTools();
+  audio.sfx('pop');
+  pushHistory('清空所有防染工具');
+  toast('已清空所有防染工具');
+});
 
 // 染缸與拆解
 $('sl-soak').addEventListener('input', e => { $('out-soak').textContent = `${e.target.value} 分`; });
