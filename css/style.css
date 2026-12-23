@@ -28,32 +28,17 @@
   padding: 0;
 }
 
-html,
+html {
+  background-color: var(--bg-washi);
+}
+
 body {
-  min-height: 100%;
-  height: auto;
   background-color: var(--bg-washi);
   color: var(--ink-primary);
   font-family: var(--font-serif);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-}
-
-/* 細微和紙纖維底紋 */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgba(35, 66, 107, 0.035) 1px, transparent 0);
-  background-size: 22px 22px;
-  z-index: 0;
-}
-
-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
+  overflow-x: clip;
+  display: block;
 }
 
 /* ==========================================================================
@@ -220,16 +205,17 @@ button {
 .studio-layout {
   position: relative;
   z-index: 10;
-  flex: 1 0 auto;
   display: grid;
   grid-template-columns: 1fr 410px;
-  min-height: calc(100vh - 155px);
+  align-items: start;
 }
 
-/* 3D 互動舞台 */
+/* 3D 互動舞台（桌機版黏性固定於左側，右側控制欄可順暢捲動） */
 .stage-section {
-  position: relative;
-  min-height: 580px;
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 74px);
+  min-height: 540px;
   background: radial-gradient(circle at 50% 42%, #f4f1ea 0%, #e4dfd3 100%);
   overflow: hidden;
 }
@@ -1157,6 +1143,8 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
 
   .stage-section {
+    position: relative;
+    top: auto;
     height: 54vh;
     min-height: 360px;
   }
